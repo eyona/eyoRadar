@@ -1,0 +1,32 @@
+{{define "content"}}
+<p><a href="/admin" class="back">&larr; admin</a></p>
+<div class="detail-head">
+  <h2>Agents</h2>
+  <a href="/admin/agents/new" class="btn">New agent</a>
+</div>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+<p class="hint">Peer nodes this hub polls over their authenticated <code>/api/results</code>.
+Each agent's results are tagged with its site. This node is site <strong>{{.Self}}</strong>.</p>
+
+<table>
+  <thead><tr><th>Site</th><th>URL</th><th>Poll</th><th></th><th></th></tr></thead>
+  <tbody>
+  {{range .Agents}}
+    <tr>
+      <td><a href="/admin/agents/edit/{{.Site}}">{{.Site}}</a></td>
+      <td class="reason">{{.URL}}</td>
+      <td>{{if .PollInterval}}{{.PollInterval}}{{else}}default{{end}}</td>
+      <td><a href="/admin/agents/edit/{{.Site}}">edit</a></td>
+      <td>
+        <form method="post" action="/admin/agents/delete" onsubmit="return confirm('Delete agent {{.Site}}?')">
+          <input type="hidden" name="site" value="{{.Site}}">
+          <button type="submit" class="linkbtn">delete</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="5" class="hint">No agents yet.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}

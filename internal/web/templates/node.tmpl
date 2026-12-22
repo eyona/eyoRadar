@@ -1,0 +1,26 @@
+{{define "content"}}
+<nav class="crumbs"><a href="/">Dashboard</a><span class="sep">/</span><span>Nodes</span><span class="sep">/</span><span>{{.Site}}</span></nav>
+<div class="detail-head">
+  <h1>{{.Site}}</h1><span class="mon-type">{{if .Local}}local node{{else}}agent{{end}}</span>
+</div>
+<p class="hint">Probes reported by this node, with the access time (latency) and 24h uptime
+measured from it.</p>
+
+<section class="panel section">
+<table>
+  <thead><tr><th>Probe</th><th>Status</th><th>Latency</th><th>Uptime 24h</th></tr></thead>
+  <tbody>
+  {{range .Monitors}}
+    <tr>
+      <td>{{.Name}}</td>
+      <td><span class="state {{.Status}}">{{.Status}}</span></td>
+      <td>{{.Latency}}</td>
+      <td><span class="val {{uptimeLevel .Uptime24h}}"><span class="num" style="font-size:inherit">{{.Uptime24h}}</span></span></td>
+    </tr>
+  {{else}}
+    <tr><td colspan="4" class="hint">No results from this node yet.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+</section>
+{{end}}

@@ -1,0 +1,49 @@
+{{define "content"}}
+<p><a href="/admin" class="back">&larr; admin</a></p>
+<h2>API tokens</h2>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+<p class="hint">A token lets an automation — a CI, a script, an assistant — use the admin API without a
+browser session. Each call is logged with the token's name; revoking a token refuses it at once. Only a
+hash is stored: the token is shown <strong>once</strong>, when created.</p>
+
+{{if .Created}}
+<div class="token-created">
+  <p><strong>Token {{.NewName}} created.</strong> Copy it now — it will not be shown again:</p>
+  <pre class="token-secret">{{.Created}}</pre>
+  <p class="hint">Use it as <code>Authorization: Bearer &lt;token&gt;</code>, e.g.
+  <code>curl -H "Authorization: Bearer $TOKEN" https://&lt;eyoradar&gt;/api/admin/probes</code></p>
+</div>
+{{end}}
+
+<table>
+  <thead><tr><th>Name</th><th>Scopes</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+  <tbody>
+  {{range .Tokens}}
+    <tr>
+      <td>{{.Name}}</td>
+      <td>{{join .Scopes ", "}}</td>
+      <td>{{.CreatedAt.Format "2006-01-02 15:04"}}{{if .CreatedBy}} by {{.CreatedBy}}{{end}}</td>
+      <td>{{if .LastUsed.IsZero}}<span class="hint">never</span>{{else}}{{.LastUsed.Format "2006-01-02 15:04"}}{{end}}</td>
+      <td>
+        <form method="post" action="/admin/tokens/delete" onsubmit="return confirm('Revoke {{.Name}}? Every call with it will be refused.')">
+          <input type="hidden" name="name" value="{{.Name}}">
+          <button type="submit" class="linkbtn">revoke</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="5" class="hint">No token yet.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+
+<h3>New token</h3>
+<form method="post" action="/admin/tokens/create" class="route-form">
+  <label>Name <input type="text" name="name" placeholder="claude" required pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}">
+    <small>who or what uses it — it appears in the logs</small></label>
+  <fieldset class="token-scopes"><legend>Scopes</legend>
+    {{range .Scopes}}<label class="check"><input type="checkbox" name="scope_{{.Name}}" value="1"> <code>{{.Name}}</code> — {{.Desc}}</label>{{end}}
+  </fieldset>
+  <div class="form-actions"><button type="submit" class="btn">Create token</button></div>
+</form>
+{{end}}

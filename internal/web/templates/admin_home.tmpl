@@ -1,0 +1,23 @@
+{{define "content"}}
+<div class="dash-head"><h1>Administration</h1></div>
+<section class="cards">
+  <article class="card"><a class="mon-name" href="/admin/settings">Settings</a><p>Site title, consolidation policy and probe defaults.</p></article>
+  <article class="card"><a class="mon-name" href="/admin/alerts">Alerts</a><p>Notifiers (Telegram, email, ntfy, Signal, …).</p></article>
+  <article class="card"><a class="mon-name" href="/admin/perf">Web performance</a><p>Drift alerts on timings: learning period, sensitivity, thresholds and references.</p></article>
+  <article class="card"><a class="mon-name" href="/admin/tokens">API tokens</a><p>Named tokens for automations (CI, scripts) to manage probes through the admin API.</p></article>
+  <article class="card"><a class="mon-name" href="/admin/agents">Agents</a><p>Peer nodes this hub polls and consolidates.</p></article>
+  <article class="card"><a class="mon-name" href="/admin/services">Services</a><p>Group probes across nodes into logical targets.</p></article>
+  <article class="card"><a class="mon-name" href="/admin/users">Users</a><p>Create and manage accounts and roles.</p></article>
+  <article class="card"><a class="mon-name" href="/admin/probes">Probes</a><p>Add, edit, enable/disable and remove monitors.</p></article>
+  <article class="card"><a class="mon-name" href="/admin/pages">Status pages</a><p>Curate public /status/&lt;name&gt; pages from existing probes.</p></article>
+  <article class="card"><a class="mon-name" href="/admin/embeds">Status modules</a><p>A small status panel to show in other sites, only the ones you name.</p></article>
+  <article class="card"><a class="mon-name" href="/admin/sla">SLA report</a><p>Monthly availability per service, with the hourly counters as auditable CSV.</p></article>
+  <article class="card">
+    <span class="mon-name">Export</span>
+    <p>Snapshot this node's configuration as YAML — a backup you can restore into
+    an empty database, or a starting point for another node. Node identity
+    (site, role, agent token) is never included.</p>
+    <p><a href="/admin/export?scope=full">full backup</a> · <a href="/admin/export?scope=probes">probes only</a></p>
+  </article>
+</section>
+{{end}}

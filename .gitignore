@@ -1,0 +1,17 @@
+# build output
+/eyoradar
+# local config & data
+eyoradar.yaml
+*.db
+*.db-wal
+*.db-shm
+/data
+.env
+
+# never publish: configs with live secrets, runbooks (host names, topology),
+# private notes, editor and assistant state
+docs/exemple_conf_actuelle_*.yaml
+rapports/
+TODO.md
+.claude/
+.DS_Store

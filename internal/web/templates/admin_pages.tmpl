@@ -1,0 +1,46 @@
+{{define "content"}}
+<p><a href="/admin" class="back">&larr; admin</a></p>
+<h2>Status pages</h2>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+
+<section class="admin-form">
+  <h3>New page</h3>
+  <form method="post" action="/admin/pages/create" class="row-form">
+    <input type="text" name="slug" placeholder="slug (a-z0-9-)" required>
+    <input type="text" name="title" placeholder="title (optional)">
+    <button type="submit" class="btn">Create</button>
+  </form>
+</section>
+
+<p class="hint">The default page is shown on the home <code>/</code> to anonymous visitors; from
+there they can reach the other pages. With no pages, the home is the login screen.</p>
+<table>
+  <thead><tr><th>Slug</th><th>Title</th><th>Public URL</th><th>Default</th><th></th><th></th></tr></thead>
+  <tbody>
+  {{range .Pages}}
+    <tr>
+      <td>{{.Slug}}</td>
+      <td>{{.Title}}</td>
+      <td><a href="/status/{{.Slug}}">/status/{{.Slug}}</a></td>
+      <td>
+        {{if .IsDefault}}<span class="pill up">default</span>{{else}}
+        <form method="post" action="/admin/pages/default" class="row-form">
+          <input type="hidden" name="slug" value="{{.Slug}}">
+          <button type="submit" class="linkbtn">set default</button>
+        </form>
+        {{end}}
+      </td>
+      <td><a href="/admin/pages/edit/{{.Slug}}">edit</a></td>
+      <td>
+        <form method="post" action="/admin/pages/delete" onsubmit="return confirm('Delete page {{.Slug}}?')">
+          <input type="hidden" name="slug" value="{{.Slug}}">
+          <button type="submit" class="linkbtn">delete</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="6" class="hint">No status pages yet.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}

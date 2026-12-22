@@ -1,0 +1,72 @@
+{{define "content"}}
+<p><a href="/admin/pages" class="back">&larr; status pages</a></p>
+<div class="detail-head">
+  <h2>{{.PageTitle}} <span class="mon-type">/status/{{.Slug}}</span></h2>
+  <a href="/status/{{.Slug}}" class="btn">view</a>
+</div>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+
+<h3>Services on this page</h3>
+<table>
+  <thead><tr><th>Service</th><th></th></tr></thead>
+  <tbody>
+  {{range .Services}}
+    <tr>
+      <td>{{.}}</td>
+      <td>
+        <form method="post" action="/admin/pages/services/remove" class="row-form">
+          <input type="hidden" name="slug" value="{{$.Slug}}">
+          <input type="hidden" name="service" value="{{.}}">
+          <button type="submit" class="linkbtn">remove</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="2" class="hint">No services added yet.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{if .AvailSvc}}
+<section class="admin-form">
+  <form method="post" action="/admin/pages/services/add" class="row-form">
+    <input type="hidden" name="slug" value="{{.Slug}}">
+    <select name="service">{{range .AvailSvc}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+    <button type="submit" class="btn">Add service</button>
+  </form>
+</section>
+{{end}}
+
+<h3>Probes on this page</h3>
+<table>
+  <thead><tr><th>Monitor</th><th></th></tr></thead>
+  <tbody>
+  {{range .Members}}
+    <tr>
+      <td>{{.}}</td>
+      <td>
+        <form method="post" action="/admin/pages/monitors/remove" class="row-form">
+          <input type="hidden" name="slug" value="{{$.Slug}}">
+          <input type="hidden" name="monitor" value="{{.}}">
+          <button type="submit" class="linkbtn">remove</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="2" class="hint">No monitors added yet.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+
+{{if .Available}}
+<section class="admin-form">
+  <h3>Add a monitor</h3>
+  <form method="post" action="/admin/pages/monitors/add" class="row-form">
+    <input type="hidden" name="slug" value="{{.Slug}}">
+    <select name="monitor">
+      {{range .Available}}<option value="{{.}}">{{.}}</option>{{end}}
+    </select>
+    <button type="submit" class="btn">Add</button>
+  </form>
+</section>
+{{end}}
+{{end}}

@@ -1,0 +1,136 @@
+{{define "content"}}
+<p><a href="/admin" class="back">&larr; admin</a></p>
+<h2>Web performance</h2>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+{{if .Saved}}<p class="hint">Saved — applies from each probe's next measurement.</p>{{end}}
+<p class="hint">For every http probe with <code>timings</code>, eyoRadar learns a reference — the median
+of each phase over an observation period — then compares the recent server time of the node closest
+to the site with it, and sends a <strong>PERF DRIFT</strong> warning to the probe's channels when it
+drifts too far. A warning never opens an incident nor touches uptime.</p>
+
+<form method="post" action="/admin/perf/params" class="settings-form perf-params">
+  <fieldset>
+    <legend>Detection</legend>
+    <label>Default drift <small>alert above this % over the reference, unless a group or probe sets its own (default {{.Defaults.DefaultDrift}})</small>
+      <input type="number" name="default_drift" min="1" max="500" value="{{.Params.DefaultDrift}}"></label>
+    <label>Observation <small>how long a reference is learned before it is frozen (default {{paramDur .Defaults.Observation}})</small>
+      <input type="text" name="observation" value="{{paramDur .Params.Observation}}"></label>
+    <label>Minimum samples <small>the fewest same-cache measurements a reference takes; the observation goes on until then (default {{.Defaults.MinSamples}})</small>
+      <input type="number" name="min_samples" min="3" value="{{.Params.MinSamples}}"></label>
+    <label>Recent window <small>the current value is the median of this span — one slow page never alerts (default {{paramDur .Defaults.Recent}})</small>
+      <input type="text" name="recent" value="{{paramDur .Params.Recent}}"></label>
+    <label>Minimum recent samples <small>the fewest measurements in that window to judge at all (default {{.Defaults.MinRecent}})</small>
+      <input type="number" name="min_recent" min="1" value="{{.Params.MinRecent}}"></label>
+    <label>Minimum drift <small>the smallest absolute drift that may alert, on top of twice the noise measured during the observation (default {{paramDur .Defaults.MinFloor}})</small>
+      <input type="text" name="min_floor" value="{{paramDur .Params.MinFloor}}"></label>
+    <label>Clear at <small>% of the trigger the drift must fall under to clear, so a value hovering at the threshold does not flap (default {{.Defaults.ClearPct}})</small>
+      <input type="number" name="clear_pct" min="10" max="100" value="{{.Params.ClearPct}}"></label>
+  </fieldset>
+  <div class="form-actions"><button type="submit" class="btn">Save</button></div>
+</form>
+
+<h3>Thresholds</h3>
+<p class="hint">Set from a probe's page by anyone who can see it — a client account tunes its own
+sites. A probe's own value beats its group's, which beats the default.</p>
+<table>
+  <thead><tr><th>For</th><th>Drift</th><th>Set by</th><th>On</th><th></th></tr></thead>
+  <tbody>
+  {{range .Thresholds}}
+    <tr>
+      <td>{{if eq .Scope "group"}}group <code>{{.Key}}</code>{{else}}probe <a href="/monitor/{{.Key}}">{{.Key}}</a>{{end}}</td>
+      <td>+{{.Pct}}%</td>
+      <td>{{.UpdatedBy}}</td>
+      <td>{{.UpdatedAt.Format "2006-01-02 15:04"}}</td>
+      <td>
+        <form method="post" action="/admin/perf/threshold/delete" onsubmit="return confirm('Remove this threshold? The default applies again.')">
+          <input type="hidden" name="scope" value="{{.Scope}}"><input type="hidden" name="key" value="{{.Key}}">
+          <button type="submit" class="linkbtn">remove</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="5" class="hint">None: every probe uses the default drift.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+
+<h3>References</h3>
+<table class="sortable" id="perf-refs" data-sort-key="eyoradar.perfrefs.sort">
+  <thead><tr>
+    <th><button type="button" class="th-sort" data-key="monitor">Probe</button></th>
+    <th><button type="button" class="th-sort" data-key="site">Node</button></th>
+    <th><button type="button" class="th-sort" data-key="state">State</button></th>
+    <th>Since</th><th>Server</th><th>Noise</th><th>Samples</th><th>Cache</th>
+  </tr></thead>
+  <tbody>
+  {{range .Refs}}
+    <tr data-name="{{.Monitor}}" data-monitor="{{.Monitor}}" data-site="{{.Site}}" data-state="{{.State}}">
+      <td><a href="/monitor/{{.Monitor}}">{{.Monitor}}</a></td>
+      <td>{{.Site}}{{if .Judge}} <span class="mon-type" title="closest node: the one judged">judged</span>{{end}}</td>
+      <td>{{if eq .State "drifting"}}<span class="pill warn">drifting</span>{{else if eq .State "learned"}}<span class="pill up">learned</span>{{else}}<span class="pill pending">observing</span>{{end}}</td>
+      <td>{{.Since.Format "2006-01-02 15:04"}}</td>
+      <td>{{.Server}}</td><td>{{if .Noise}}±{{.Noise}}{{end}}</td>
+      <td>{{if .Samples}}{{.Samples}}{{end}}</td>
+      <td class="reason">{{if .Cache}}<code>{{.Cache}}</code>{{end}}</td>
+    </tr>
+  {{else}}
+    <tr><td colspan="8" class="hint">No reference yet: they start with the first timing of each probe.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+
+{{with .Lab}}
+<h3 id="lab">Lab workers (Core Web Vitals)</h3>
+<p class="hint">Each page with <code>vitals</code> belongs to one worker — its CPU is the yardstick of the
+mobile slowdown, so a page never alternates between machines. A new page goes to the least loaded
+worker; a page moves only when its worker has been silent for 2 h, and then learns its reference
+anew. A worker past its hour does not fail: its rounds stretch and its pages come late — add a
+worker, or space the less critical pages (<code>vitals: 4h</code>).</p>
+<table>
+  <thead><tr><th>Worker</th><th>Last poll</th><th>Pages</th><th>Planned</th><th>Busy, last hour</th><th>Late pages</th><th></th></tr></thead>
+  <tbody>
+  {{range .Workers}}
+    <tr>
+      <td><code>{{.Name}}</code> {{if eq .State "gone"}}<span class="pill down">gone</span>{{else if eq .State "late"}}<span class="pill warn">not polling</span>{{end}}</td>
+      <td>{{.LastSeen.Format "2006-01-02 15:04"}}</td>
+      <td>{{.Pages}}</td>
+      <td><span class="lab-load {{.Level}}" title="the share of its hour its pages take, from their measured cost">{{.Planned}} %</span></td>
+      <td>{{.Busy}} %</td>
+      <td>{{if .Late}}<span class="pill warn">{{.Late}}</span>{{else}}0{{end}}</td>
+      <td>
+        <form method="post" action="/admin/perf/workers/forget" onsubmit="return confirm('Forget {{.Name}}? Its pages go to the other workers and learn their references anew.')">
+          <input type="hidden" name="worker" value="{{.Name}}"><button type="submit" class="linkbtn">forget</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="7" class="hint">No worker has polled yet: nothing is measured.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+<p class="hint">Planned: the measured cost of its pages over their interval — keep it under 75 %, a slow
+day takes the rest. Busy: the time it actually spent measuring in the last hour (pagespeed 0.4 and later
+report it).</p>
+<table class="sortable" id="lab-pages" data-sort-key="eyoradar.labpages.sort">
+  <thead><tr>
+    <th><button type="button" class="th-sort" data-key="monitor">Page</button></th>
+    <th><button type="button" class="th-sort" data-key="worker">Worker</button></th>
+    <th>Every</th><th>Last measured</th><th>Real interval</th><th>Measure time</th><th></th>
+  </tr></thead>
+  <tbody>
+  {{range .Pages}}
+    <tr data-name="{{.Monitor}}" data-monitor="{{.Monitor}}" data-worker="{{.Worker}}">
+      <td><a href="/monitor/{{.Monitor}}">{{.Monitor}}</a></td>
+      <td>{{if .Worker}}<code>{{.Worker}}</code>{{if .Reason}} <span class="hint">{{.Reason}}</span>{{end}}{{else}}<span class="hint">none</span>{{end}}</td>
+      <td>{{.Every}}</td>
+      <td>{{if not .Last.IsZero}}{{.Last.Format "2006-01-02 15:04"}}{{end}}</td>
+      <td>{{.Gap}}</td>
+      <td>{{.Cost}}</td>
+      <td>{{if .Late}}<span class="pill warn">{{if .Waiting}}late · {{.Waiting}}{{else}}no worker{{end}}</span>{{end}}</td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}
+{{template "sortable_js"}}
+{{end}}

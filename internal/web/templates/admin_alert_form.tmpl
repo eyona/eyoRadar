@@ -1,0 +1,78 @@
+{{define "content"}}
+<p><a href="/admin/alerts" class="back">&larr; alerts</a></p>
+<h2>{{if .IsNew}}New alert{{else}}Edit {{.Alert.Name}}{{end}}</h2>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+{{if .TestMsg}}<p class="{{if .TestOK}}saved{{else}}login-error{{end}}">{{.TestMsg}}</p>{{end}}
+{{$t := .Alert.Type}}
+{{/* A stored secret is never sent back to the browser: the field stays empty,
+     and saving it empty keeps the stored one. */}}
+{{$keep := "saved — leave empty to keep it"}}
+<form method="post" action="/admin/alerts/save" class="settings-form" id="alert-form">
+  {{if .IsNew}}<input type="hidden" name="new" value="1">{{end}}
+  <label>Name
+    <input type="text" name="name" value="{{.Alert.Name}}" {{if not .IsNew}}readonly{{end}} required>
+  </label>
+  <label>Type
+    <select name="type" id="alert-type">
+      <option value=""{{if eq $t ""}} selected{{end}}>shoutrrr (URL)</option>
+      <option value="slack"{{if eq $t "slack"}} selected{{end}}>slack (bot token)</option>
+      <option value="freemobile"{{if eq $t "freemobile"}} selected{{end}}>freemobile (SMS)</option>
+      <option value="signal"{{if eq $t "signal"}} selected{{end}}>signal (gateway)</option>
+    </select>
+  </label>
+
+  <label data-for="slack">Bot token <small>(Bot User OAuth Token, starts with xoxb-; or ${VAR})</small>
+    <input type="password" name="slack_token" autocomplete="off"
+      {{if eq $t "slack"}}value="{{.Alert.Password}}"{{end}}
+      placeholder="{{if and (eq $t "slack") .SecretSet}}{{$keep}}{{else}}xoxb-…{{end}}">
+  </label>
+  <label data-for="slack">Channel ID <small>(at the bottom of the channel details, not #name; comma-separated for several)</small>
+    <input type="text" name="slack_channels" value="{{if eq $t "slack"}}{{join .Alert.Recipients ", "}}{{end}}" placeholder="C07ABCD1234">
+  </label>
+  <p class="hint" data-for="slack">The client's Slack app needs the <code>chat:write</code> scope and must be
+    invited in the channel (<code>/invite @app</code>), or Slack answers <code>not_in_channel</code>.</p>
+
+  <label data-for=" signal">URL <small>(shoutrrr URL, or the signal /v2/send endpoint)</small>
+    <input type="text" name="url" value="{{.Alert.URL}}" autocomplete="off"
+      placeholder="{{if .URLHint}}{{.URLHint}} — {{$keep}}{{else}}telegram://TOKEN@telegram?chats=123{{end}}">
+  </label>
+  <label data-for="freemobile">Username / login <small>(freemobile user)</small>
+    <input type="text" name="username" value="{{.Alert.Username}}">
+  </label>
+  <label data-for="freemobile">Password / key <small>(freemobile API key)</small>
+    <input type="password" name="password" autocomplete="off"
+      {{if eq $t "freemobile"}}value="{{.Alert.Password}}"{{end}}
+      {{if and (eq $t "freemobile") .SecretSet}}placeholder="{{$keep}}"{{end}}>
+  </label>
+  <label data-for="signal">Sender number <small>(signal)</small>
+    <input type="text" name="number" value="{{.Alert.Number}}" placeholder="+33600000000">
+  </label>
+  <label data-for="signal">Recipients <small>(signal, comma-separated)</small>
+    <input type="text" name="recipients" value="{{if ne $t "slack"}}{{join .Alert.Recipients ", "}}{{end}}">
+  </label>
+  <label data-for="signal">Fallback gateways <small>(signal, comma-separated; tried in order if the primary fails)</small>
+    <input type="text" name="fallback_urls" value="{{join .Alert.FallbackURLs ", "}}" autocomplete="off"
+      placeholder="{{if .FallbackHint}}{{.FallbackHint}} — {{$keep}}{{else}}https://api:TOKEN@gw2.example.com/v2/send{{end}}">
+  </label>
+  {{if .FallbackHint}}<label data-for="signal" class="check"><input type="checkbox" name="clear_fallbacks" value="1">
+    Remove the saved fallback gateways</label>{{end}}
+  <div class="form-actions">
+    <button type="submit" class="btn">Save</button>
+    <button type="submit" class="btn ghost" formaction="/admin/alerts/test" formnovalidate>Send test</button>
+  </div>
+</form>
+<script>
+// Show only the fields of the chosen type. data-for lists the types a field
+// belongs to ("" is shoutrrr); without JavaScript every field stays visible.
+(function () {
+  var sel = document.getElementById('alert-type');
+  function sync() {
+    document.querySelectorAll('#alert-form [data-for]').forEach(function (el) {
+      el.hidden = el.dataset.for.split(' ').indexOf(sel.value) < 0;
+    });
+  }
+  sel.addEventListener('change', sync);
+  sync();
+})();
+</script>
+{{end}}

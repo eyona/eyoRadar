@@ -1,0 +1,77 @@
+{{define "content"}}
+<p><a href="/admin/embeds" class="back">&larr; status modules</a></p>
+<div class="detail-head"><h2>{{.E.Title}} <span class="mon-type">/embed/{{.E.Slug}}</span></h2></div>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+{{if .Saved}}<p class="saved">Saved.</p>{{end}}
+
+<div class="embed-editor">
+<form method="post" action="/admin/embeds/save" class="settings-form">
+  <input type="hidden" name="slug" value="{{.E.Slug}}">
+  <label>Title<input type="text" name="title" value="{{.E.Title}}" maxlength="60"></label>
+  <label>Allowed sites
+    <small class="hint">one per line, exact: https://example.com and https://www.example.com are two sites. Empty: no site may show it.</small>
+    <textarea name="origins" rows="3" placeholder="https://example.com">{{.Origins}}</textarea></label>
+  <fieldset>
+    <legend>Look</legend>
+    <label>Look<select name="look">{{range .Looks}}<option value="{{.Key}}"{{if eq .Key $.E.Look}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+    <label>Colors<select name="colors">{{range .Colors}}<option value="{{.Key}}"{{if eq .Key $.E.Colors}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+    <label>Accent <small class="hint">the color of "ok", e.g. #4ade80; empty for the default green</small>
+      <input type="text" name="accent" value="{{.E.Accent}}" pattern="#[0-9a-fA-F]{6}" placeholder="#4ade80"></label>
+    <label>Language<select name="lang">{{range .Langs}}<option value="{{.Key}}"{{if eq .Key $.E.Lang}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+  </fieldset>
+  <fieldset>
+    <legend>Lines</legend>
+    <p class="hint">Only what a service or a probe measures: a line whose probe is gone disappears. Clear a line to remove it; save for more empty ones.</p>
+    <table class="embed-lines">
+      <thead><tr><th>Label</th><th>Detail</th><th>Measured by</th></tr></thead>
+      <tbody>
+      {{range .Rows}}{{$t := .Target}}
+      <tr>
+        <td><input type="text" name="label" value="{{.Label}}" maxlength="40" aria-label="label"></td>
+        <td><input type="text" name="detail" value="{{.Detail}}" maxlength="60" aria-label="detail"></td>
+        <td><select name="target" aria-label="measured by"><option value="">—</option>
+          {{if $.Services}}<optgroup label="Services">{{range $.Services}}{{$v := printf "service:%s" .}}<option value="{{$v}}"{{if eq $v $t}} selected{{end}}>{{.}}</option>{{end}}</optgroup>{{end}}
+          <optgroup label="Probes of this node">{{range $.Probes}}{{$v := printf "probe:%s" .}}<option value="{{$v}}"{{if eq $v $t}} selected{{end}}>{{.}}</option>{{end}}</optgroup>
+        </select></td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </fieldset>
+  <fieldset>
+    <legend>Behaviour</legend>
+    <label>Show an outage after (minutes) <small class="hint">until then the line keeps saying ok</small>
+      <input type="number" name="confirm_min" value="{{.E.ConfirmMin}}" min="0" max="120"></label>
+    <label class="check"><input type="checkbox" name="uptime" value="1"{{if .E.Uptime}} checked{{end}}> Show the 30-day availability (mean of the lines, rounded down)</label>
+    <label class="check"><input type="checkbox" name="enabled" value="1"{{if .E.Enabled}} checked{{end}}> Enabled</label>
+  </fieldset>
+  <button type="submit" class="btn">Save</button>
+</form>
+
+<div class="embed-side">
+  <h3>Preview</h3>
+  {{if .E.Enabled}}
+  <div class="embed-stage embed-stage-{{.E.Colors}}"><iframe id="eyoradar-{{.E.Slug}}" src="/embed/{{.E.Slug}}" title="{{.E.Title}}" class="embed-preview"></iframe></div>
+  <script>
+  addEventListener('message', function (e) {
+    var f = document.querySelector('.embed-preview');
+    if (e.source === f.contentWindow && e.data && e.data.eyoradar) f.style.height = e.data.eyoradar + 'px';
+  });
+  </script>
+  {{else}}<p class="hint">Disabled: the module answers 404 everywhere.</p>{{end}}
+  <h3>Code to paste in the site</h3>
+  <p class="hint">The frame stays hidden until the module answers, so a page never shows a broken one.
+  A site with its own light/dark switch can add <code>?colors=light</code> or <code>?colors=dark</code> to the address.</p>
+  <textarea readonly rows="11" class="embed-code" aria-label="code to paste" onclick="this.select()">&lt;script&gt;
+addEventListener('message', function (e) {
+  var f = document.getElementById('eyoradar-{{.E.Slug}}');
+  if (!f || e.origin !== '{{.Base}}' || e.source !== f.contentWindow || !e.data || typeof e.data.eyoradar !== 'number') return;
+  f.style.height = e.data.eyoradar + 'px';
+  f.style.visibility = e.data.eyoradar ? 'visible' : 'hidden';
+});
+&lt;/script&gt;
+&lt;iframe id="eyoradar-{{.E.Slug}}" src="{{.Base}}/embed/{{.E.Slug}}" title="{{.E.Title}}"
+  style="width:100%;height:0;border:0;visibility:hidden;color-scheme:light"&gt;&lt;/iframe&gt;</textarea>
+</div>
+</div>
+{{end}}

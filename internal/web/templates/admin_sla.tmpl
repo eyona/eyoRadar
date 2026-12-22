@@ -1,0 +1,90 @@
+{{define "content"}}
+<p><a href="/admin" class="back">&larr; admin</a></p>
+<h2>SLA report</h2>
+<p class="hint">Consolidated availability per calendar month (server time), for a service or a
+probe group (a client's probes), computed with the same policy as the live badge from the exact
+hourly counters. The CSV carries those counters, so every percentage in a delivered report can
+be re-derived by its recipient. For a group, each probe's nodes consolidate under the configured
+policy, then the group counts as available only while every probe in it is (all-up).</p>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+
+<form method="get" action="/admin/sla" class="settings-form">
+  <label>Target
+    <select name="target">
+      {{if .Services}}<optgroup label="Services">
+        {{range .Services}}<option value="s:{{.}}"{{if eq (printf "s:%s" .) $.Target}} selected{{end}}>{{.}}</option>{{end}}
+      </optgroup>{{end}}
+      {{if .Groups}}<optgroup label="Groups">
+        {{range .Groups}}<option value="g:{{.}}"{{if eq (printf "g:%s" .) $.Target}} selected{{end}}>{{.}}</option>{{end}}
+      </optgroup>{{end}}
+    </select>
+  </label>
+  <label>Month
+    <select name="month">
+      {{range .Months}}<option value="{{.}}"{{if eq . $.Month}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
+  </label>
+  <button type="submit" class="btn">Compute</button>
+</form>
+
+{{with .Report}}
+<h3>{{if eq .Kind "group"}}Group{{else}}Service{{end}} {{.Name}} &mdash; {{.Month}}</h3>
+{{if .NoData}}
+<p>No measurements in this window.</p>
+{{else}}
+<table>
+  <tbody>
+    <tr><th>Availability</th><td><strong>{{.Consolidated}}</strong> <small>(policy: {{.Policy}})</small></td></tr>
+    <tr><th>Downtime</th><td>{{.DowntimeMin}} min</td></tr>
+    <tr><th>Coverage</th><td>{{.HoursData}} of {{.HoursWindow}} hours measured</td></tr>
+  </tbody>
+</table>
+
+<h4>Per node</h4>
+<table>
+  <thead><tr><th>Node</th><th>Probe</th><th>Availability</th><th>Checks</th></tr></thead>
+  <tbody>
+  {{range .Members}}
+    <tr><td>{{.Site}}</td><td>{{.Monitor}}</td><td>{{.Uptime}}</td><td>{{.Checks}}</td></tr>
+  {{end}}
+  </tbody>
+</table>
+
+<h4>Incidents overlapping the window</h4>
+{{if .Incidents}}
+<table>
+  <thead><tr><th>Node</th><th>Probe</th><th>Started</th><th>Duration</th><th>Reason</th></tr></thead>
+  <tbody>
+  {{range .Incidents}}
+    <tr><td>{{.Site}}</td><td>{{.Monitor}}</td><td>{{.Started}}</td>
+        <td>{{.Duration}}{{if .Open}} <span class="pill down">ongoing</span>{{end}}</td><td>{{.Reason}}</td></tr>
+  {{end}}
+  </tbody>
+</table>
+<p class="hint">Durations are the incidents' own (they may extend past the window); the downtime
+figure above comes from the hourly counters, which are the authoritative number.</p>
+{{else}}
+<p>None.</p>
+{{end}}
+
+<h4>Maintenance windows</h4>
+{{if .Maintenance}}
+<table>
+  <thead><tr><th>Probe</th><th>From</th><th>To</th><th>Opened by</th><th>Reason</th></tr></thead>
+  <tbody>
+  {{range .Maintenance}}
+    <tr><td>{{.Monitor}}</td><td>{{.Start.Format "2006-01-02 15:04"}}</td><td>{{.End.Format "2006-01-02 15:04"}}</td>
+        <td>{{.By}}{{if .EndedBy}} <span class="hint">· ended early by {{.EndedBy}}</span>{{end}}</td><td>{{.Reason}}</td></tr>
+  {{end}}
+  </tbody>
+</table>
+<p class="hint">Checks inside these windows are left out of every figure above, counters included: an hour spent
+entirely in maintenance counts as not measured.</p>
+{{else}}
+<p>None.</p>
+{{end}}
+
+<p><a class="btn" href="/admin/sla?target={{$.Target}}&amp;month={{.Month}}&amp;format=csv">Download hourly counters (CSV)</a></p>
+{{end}}
+{{end}}
+{{end}}

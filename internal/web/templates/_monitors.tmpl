@@ -1,0 +1,139 @@
+{{define "monitors_fragment"}}
+{{with .Summary}}
+<section class="stat-row">
+  <div class="stat"><span class="stat-title">Probes</span><span class="stat-value">{{.Total}}</span><span class="stat-sub">services and standalone probes</span></div>
+  <div class="stat good"><span class="stat-title">Up</span><span class="stat-value">{{.Up}}</span><span class="stat-sub">{{if .Total}}of {{.Total}}{{else}}—{{end}}</span></div>
+  <div class="stat {{if .Warning}}warn{{else}}none{{end}}"><span class="stat-title">Warnings</span><span class="stat-value">{{.Warning}}</span><span class="stat-sub">up, with a condition</span></div>
+  <div class="stat {{if .Down}}bad{{else}}good{{end}}"><span class="stat-title">Down</span><span class="stat-value">{{.Down}}</span><span class="stat-sub">right now</span></div>
+  <div class="stat {{if .OpenIncidents}}bad{{else}}none{{end}}"><span class="stat-title">Open incidents</span><span class="stat-value">{{.OpenIncidents}}</span><span class="stat-sub">ongoing</span></div>
+</section>
+{{if and $.Scoped (not .Total)}}<p class="hint">There is no probe to show on this account: an administrator gives it a scope, the client groups it may see.</p>{{end}}
+{{end}}
+
+{{if .Down}}
+<section class="downbar" id="down">
+  <span class="downbar-label">&#9888; {{len .Down}} down now</span>
+  {{range .Down}}<a class="downbar-item" href="{{.Link}}">{{if $.Tabbed}}<span class="cat">{{.Cat}} / </span>{{end}}{{.Label}}{{if .Maint}} <span class="state maint">maintenance</span>{{end}}</a>{{end}}
+</section>
+{{end}}
+
+{{if .Nodes}}
+<details class="row" data-row="_nodes" open>
+  <summary><span class="row-title">Nodes</span><span class="group-count">{{len .Nodes}}</span></summary>
+  <div class="panels">
+  {{range .Nodes}}
+    <article class="panel">
+      <header class="panel-head">
+        <a class="panel-title" href="/node/{{.Site}}">{{.Site}}</a>
+        <span class="panel-type">{{if .Local}}local{{else}}agent{{end}}</span>
+        <span class="state {{.Status}}">{{.Status}}</span>
+      </header>
+      <div class="panel-values">
+        <div class="val"><span class="num">{{.Monitors}}</span><small>probes</small></div>
+        <div class="val"><span class="num">{{.LastSeen}}</span><small>last result</small></div>
+      </div>
+    </article>
+  {{end}}
+  </div>
+</details>
+{{end}}
+
+{{if .Tabbed}}
+<div class="tabs" role="tablist" aria-label="Categories">
+  {{range .Categories}}
+  <button type="button" class="tab" role="tab" data-cat="{{.Slug}}" aria-selected="false">
+    <span class="tab-name">{{.Label}}</span>
+    {{if gt .Down 0}}<span class="chip bad">&#9888; {{.Down}}</span>{{else if gt .Warning 0}}<span class="chip warn">{{.Up}} up · {{.Warning}} warn</span>{{else}}<span class="chip good">{{.Up}} up</span>{{end}}
+  </button>
+  {{end}}
+</div>
+{{range .Categories}}
+<section class="cat-panel" data-cat="{{.Slug}}" hidden>
+  {{template "group_cards" .Groups}}
+</section>
+{{end}}
+{{else}}
+{{range .Categories}}{{template "group_cards" .Groups}}{{end}}
+{{end}}
+
+{{if .Incidents}}
+<section class="panel section incidents" id="incidents">
+  <h3>Incidents</h3>
+  <table>
+    <thead><tr><th>Node</th><th>Probe</th><th>Started</th><th>Duration</th><th>Reason</th><th></th></tr></thead>
+    <tbody>
+    {{range .Incidents}}
+      <tr class="{{if .Open}}open{{end}}">
+        <td>{{.Site}}</td>
+        <td><a href="/monitor/{{.Monitor}}">{{.Monitor}}</a></td>
+        <td>{{.Started}}</td>
+        <td>{{.Duration}}</td>
+        <td class="reason">{{.Reason}}</td>
+        <td>{{if .Open}}<span class="pill down">ongoing</span>{{else}}<span class="pill up">resolved</span>{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+{{end}}
+
+{{define "group_cards"}}
+{{range .}}
+{{if .Name}}
+<details class="row" data-row="{{.Key}}" open>
+  <summary>
+    <span class="row-title">{{.Name}}</span>
+    <span class="group-count{{if lt .Up .Total}} bad{{else if .Warning}} warn{{end}}">{{.Up}}/{{.Total}} up{{if .Warning}} · {{.Warning}} warning{{end}}</span>
+  </summary>
+  {{template "group_panels" .}}
+</details>
+{{else}}
+{{template "group_panels" .}}
+{{end}}
+{{end}}
+{{end}}
+
+{{define "group_panels"}}
+<div class="panels">
+{{range .Services}}
+  {{$sname := .Name}}
+  <article class="panel {{.Status}}">
+    <header class="panel-head">
+      <a class="panel-title" href="/service/{{.Name}}">{{.Title}}</a>
+      <span class="panel-type">{{if .Auto}}service · auto{{else}}service{{end}}</span>
+      {{if .Maint}}<span class="state maint" title="alerts muted, left out of uptime">maintenance</span>{{end}}
+      <span class="state {{.Status}}">{{.Status}}</span>
+    </header>
+    <div class="panel-values">
+      <div class="val {{uptimeLevel .Uptime24h}}" title="uptime 24h"><span class="num">{{.Uptime24h}}</span><small>uptime 24h</small></div>
+      <div class="val"><span class="num">{{len .Members}}</span><small>nodes</small></div>
+    </div>
+    <div class="ticks">
+      {{range .Bars}}<span class="tick {{.State}}"{{if .Title}} title="{{.Title}}"{{end}}></span>{{end}}
+    </div>
+    <div class="badges">
+      {{range .Members}}<span class="badge {{.Status}}"><span class="dot"></span>{{.Site}}{{if ne .Monitor $sname}} · {{.Monitor}}{{end}} · {{.Latency}}</span>{{end}}
+    </div>
+  </article>
+{{end}}
+{{range .Monitors}}
+  <article class="panel {{.Status}}">
+    <header class="panel-head">
+      <a class="panel-title" href="/monitor/{{.Name}}">{{.Name}}</a>
+      <span class="panel-type">{{.Type}}</span>
+      {{if .Maint}}<span class="state maint" title="alerts muted, left out of uptime">maintenance</span>{{end}}
+      <span class="state {{.Status}}">{{.Status}}</span>
+    </header>
+    <div class="panel-values">
+      <div class="val {{uptimeLevel .Uptime24h}}" title="uptime 24h"><span class="num">{{.Uptime24h}}</span><small>uptime 24h</small></div>
+      <div class="val" title="latency"><span class="num">{{.Latency}}</span><small>latency</small></div>
+    </div>
+    {{if .Message}}<div class="card-msg">&#9888; {{.Message}}</div>{{end}}
+    <div class="ticks">
+      {{range .Bars}}<span class="tick {{.State}}"{{if .Title}} title="{{.Title}}"{{end}}></span>{{end}}
+    </div>
+  </article>
+{{end}}
+</div>
+{{end}}

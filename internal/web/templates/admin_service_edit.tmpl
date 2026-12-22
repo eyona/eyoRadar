@@ -1,0 +1,42 @@
+{{define "content"}}
+<p><a href="/admin/services" class="back">&larr; services</a></p>
+<h2>{{if .SvcTitle}}{{.SvcTitle}}{{else}}{{.Name}}{{end}} <span class="mon-type">service</span></h2>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+
+<h3>Members</h3>
+<table>
+  <thead><tr><th>Site</th><th>Probe</th><th></th></tr></thead>
+  <tbody>
+  {{range .Members}}
+    <tr>
+      <td>{{.Site}}</td>
+      <td>{{.Monitor}}</td>
+      <td>
+        <form method="post" action="/admin/services/members/remove" class="row-form">
+          <input type="hidden" name="name" value="{{$.Name}}">
+          <input type="hidden" name="target" value="{{.Site}}|{{.Monitor}}">
+          <button type="submit" class="linkbtn">remove</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="3" class="hint">No members yet.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+
+{{if .Available}}
+<section class="admin-form">
+  <h3>Add a probe</h3>
+  <form method="post" action="/admin/services/members/add" class="row-form">
+    <input type="hidden" name="name" value="{{.Name}}">
+    <select name="target">
+      {{range .Available}}<option value="{{.Site}}|{{.Monitor}}">{{.Site}} · {{.Monitor}}</option>{{end}}
+    </select>
+    <button type="submit" class="btn">Add</button>
+  </form>
+</section>
+{{else}}
+<p class="hint">No probes available to add yet — probes appear here once they have produced results (locally or via a polled agent).</p>
+{{end}}
+{{end}}

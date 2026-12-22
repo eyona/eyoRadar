@@ -1,0 +1,375 @@
+{{define "detail_fragment"}}
+{{$multi := .MultiSite}}
+<div class="detail-head">
+  <h1>{{.Name}}</h1>
+  <span class="mon-type">{{.Type}}</span>
+  <span class="refresh live" title="refreshed every minute">live</span>
+  <select id="win" name="window" class="win-select" aria-label="time window">
+    {{range .Windows}}<option value="{{.Key}}"{{if .Selected}} selected{{end}}>Last {{.Label}}</option>{{end}}
+  </select>
+</div>
+{{if .URL}}<p class="target"><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.URL}}</a></p>{{end}}
+{{template "maint_box" .}}
+{{range .Warnings}}<div class="banner-warning">&#9888; {{.Message}}{{if .Sites}} <span class="banner-sites">· {{range $i, $s := .Sites}}{{if $i}}, {{end}}{{$s}}{{end}}</span>{{end}}</div>{{end}}
+
+<section class="stat-row">
+  <div class="stat fill-{{.Status}}"><span class="stat-title">Status{{if .Service}} · {{.Service.Policy}}{{end}}</span><span class="stat-value">{{.Status}}</span><span class="stat-sub">{{if $multi}}{{len .Sites}} nodes{{else}}current{{end}}</span></div>
+  {{if .Head.Latency}}<div class="stat"><span class="stat-title">Latency</span><span class="stat-value">{{.Head.Latency}}</span><span class="stat-sub">last check</span></div>{{end}}
+  <div class="stat {{uptimeLevel .Head.Uptime24h}}"><span class="stat-title">Uptime 24h</span><span class="stat-value">{{.Head.Uptime24h}}</span><span class="stat-sub">{{if .Service}}consolidated{{else}}this node{{end}}</span></div>
+  <div class="stat {{uptimeLevel .Head.Uptime30d}}"><span class="stat-title">Uptime 30d</span><span class="stat-value">{{.Head.Uptime30d}}</span><span class="stat-sub">{{if .Service}}consolidated{{else}}this node{{end}}</span></div>
+  <div class="stat {{uptimeLevel .Head.Uptime1y}}"><span class="stat-title">Uptime 1y</span><span class="stat-value">{{.Head.Uptime1y}}</span><span class="stat-sub">{{if .Service}}consolidated{{else}}this node{{end}}</span></div>
+</section>
+
+<section class="panel section latency">
+  <div class="panel-section-head">
+    <h3>Latency{{if $multi}} per node{{end}} {{template "info"}}Mean time of the successful checks per time slot{{if $multi}}, as seen
+      from each node{{end}}. Failed checks are not drawn: they are listed under <em>Errors</em>.{{template "/info"}}</h3>
+  </div>
+  {{if .Chart}}{{.Chart}}{{else}}<p class="hint">No latency data in this window.</p>{{end}}
+</section>
+
+{{if .HasPerf}}
+<section class="panel section perf">
+  <div class="panel-section-head">
+    <h3>Web performance {{template "info"}}A cold fetch of the whole page at the probe's <code>timings</code> interval:
+      new connection, every phase paid. <strong>Server</strong> is the time from the request sent to the first byte
+      back — the application's work. Check the cache headers before reading it. The chart stacks the mean of each
+      phase per time slot; the table gives medians (p50) and the slow tail (p95).{{template "/info"}}</h3>
+    <ul class="chart-legend perf-legend">
+      {{range perfPhases}}<li><span class="tchart-sw" style="background:{{.Color}}"></span>{{.Name}}</li>{{end}}
+    </ul>
+  </div>
+  {{if .Drift}}{{template "drift_box" .}}{{end}}
+  <div class="perf-nodes">
+  {{range .Sites}}{{if .Perf}}
+  <div class="perf-node">
+    {{if $multi}}<h4><span class="node-dot" style="background:{{.Color}}"></span>{{.Site}}</h4>{{end}}
+    {{.Perf.Chart}}
+    <div class="perf-grid">
+      <table class="perf-table">
+        <thead><tr><th>Phase</th><th>p50</th><th>p95</th>{{if and .Perf.Ref (not .Perf.Ref.Observing)}}<th>Reference</th>{{end}}</tr></thead>
+        <tbody>
+        {{$ref := .Perf.Ref}}
+        {{range .Perf.Phases}}
+          <tr{{if not .Color}} class="service-row"{{end}}>
+            <td>{{if .Color}}<span class="node-dot" style="background:{{.Color}}"></span>{{.Name}}{{else}}<strong>{{.Name}}</strong>{{end}}</td>
+            <td>{{.P50}}</td><td>{{.P95}}</td>{{if and $ref (not $ref.Observing)}}<td>{{.Base}}</td>{{end}}
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+      {{with .Perf.Last}}
+      <dl class="perf-last">
+        <dt>Last measurement</dt><dd>{{.Time.Format "2006-01-02 15:04"}}{{if .Error}} · <span class="perf-err">{{.Error}}</span>{{end}}</dd>
+        {{if .Status}}<dt>Response</dt><dd>{{.Status}} · {{.Proto}} · {{.Size}}{{if .Redirects}} · {{.Redirects}} redirect{{if gt .Redirects 1}}s{{end}}{{end}}</dd>{{end}}
+        <dt>Cache</dt><dd>{{if .Cache}}<code>{{.Cache}}</code>{{else}}<span class="hint">no cache header</span>{{end}}</dd>
+      </dl>
+      {{end}}
+    </div>
+    {{with .Perf.Ref}}
+    {{if .Observing}}
+    <p class="drift-line"><span class="pill pending">observing</span> learning the reference since {{.Since.Format "2006-01-02 15:04"}}
+      — {{.Progress}}{{if .ResetBy}} <span class="hint">(reset by {{.ResetBy}})</span>{{end}}</p>
+    {{else if .Judge}}
+    <p class="drift-line">{{if .Drifting}}<span class="pill warn">drifting</span>{{else}}<span class="pill up">ok</span>{{end}}
+      server time {{if .Now}}<strong>{{.Now}}</strong> (median of the last {{.Recent}}){{else}}— too few recent measurements{{end}}
+      vs reference <strong>{{.Server}}</strong>{{if .Drift}}: <span class="{{if .Over}}drift-over{{end}}">{{.Drift}}</span>{{end}}
+      <span class="hint">· alerts at {{.Trigger}} or more · reference of {{.Computed.Format "2006-01-02 15:04"}}, {{.Samples}} measurements{{if .Cache}}, <code>{{.Cache}}</code>{{end}}</span></p>
+    {{else}}
+    <p class="hint">Reference {{.Server}} (learned {{.Computed.Format "2006-01-02 15:04"}}). Drift is judged from
+      <strong>{{.JudgeSite}}</strong>, the node closest to the site: from here the network weighs too much.</p>
+    {{end}}
+    {{end}}
+    {{with .Perf.Last}}{{if .Redirects}}<p class="banner-warning">&#9888; Measured through {{.Redirects}} redirect{{if gt .Redirects 1}}s{{end}}:
+      every hop pays a new connection and its own server time. Point the probe at the final URL to time the page alone.</p>{{end}}{{end}}
+    <p class="hint">{{.Perf.Samples}} measurement{{if ne .Perf.Samples 1}}s{{end}} in this window{{if .Perf.Failed}}, {{.Perf.Failed}} failed{{end}}.</p>
+  </div>
+  {{end}}{{end}}
+  </div>
+</section>
+{{end}}
+
+{{with .Vitals}}
+<section class="panel section vitals">
+  <div class="panel-section-head"><h3>Core Web Vitals</h3><span class="hint">lab · {{.Profile}} · every {{.Every}}</span></div>
+  {{if not $.HasPerf}}{{if $.Drift}}{{template "drift_box" $}}{{end}}{{end}}
+  {{if not .Last}}
+  <p class="hint">Enabled — waiting for the lab worker's first run. Runs come from the separate
+  <code>pagespeed</code> worker; if none is deployed, nothing is measured.</p>
+  {{else}}
+  {{if .Tiles}}<div class="stat-row vitals-tiles">
+    {{range .Tiles}}<div class="stat {{.Level}}"><span class="stat-title">{{.Title}}</span><span class="stat-value">{{.Value}}</span><span class="stat-sub">{{.Sub}}</span></div>{{end}}
+  </div>{{end}}
+  {{.Chart}}
+  {{with .Last}}
+  <dl class="perf-last">
+    <dt>Last run</dt><dd>{{.Time.Format "2006-01-02 15:04"}} · median of {{.Runs}} runs{{if .LCPSpread}} (LCP spread {{fmtLatency .LCPSpread}}){{end}}{{if .Error}} · <span class="perf-err">{{.Error}}</span>{{end}}</dd>
+    {{if .LargestImage}}<dt>Heaviest image</dt><dd><code>{{.LargestImage}}</code> · {{bytes .LargestBytes}}</dd>{{end}}
+    {{if .NoDimsList}}<dt>Without width/height</dt><dd>{{range $i, $u := .NoDimsList}}{{if $i}}<br>{{end}}<code>{{$u}}</code>{{end}}</dd>{{end}}
+  </dl>
+  {{end}}
+  {{if .Observing}}
+  <p class="drift-line"><span class="pill pending">observing</span> learning the reference since {{.Since.Format "2006-01-02 15:04"}} — {{.Progress}}</p>
+  {{else if .RefLCP}}
+  <p class="drift-line">{{if .Open}}{{range .Open}}<span class="pill warn">{{.}}</span> {{end}}{{else}}<span class="pill up">ok</span>{{end}}
+    reference LCP <strong>{{.RefLCP}}</strong> <span class="hint">({{.RefRating}})</span> · CLS <strong>{{.RefCLS}}</strong> · page <strong>{{.RefWeight}}</strong>
+    {{if .RefNoDims}}· {{.RefNoDims}} image(s) without size{{end}}
+    <span class="hint">· learned {{.Computed.Format "2006-01-02 15:04"}} from {{.RefSamples}} runs ·
+    {{if .Reported.IsZero}}baseline message due at the next run between 8:00 and 20:00{{else}}baseline sent {{.Reported.Format "2006-01-02 15:04"}}{{end}}</span></p>
+  {{end}}
+  <p class="hint">{{.Samples}} run{{if ne .Samples 1}}s{{end}} in this window{{if .Failed}}, {{.Failed}} failed{{end}}.</p>
+  {{end}}
+  <details class="drift-help">
+    <summary>How these alerts work</summary>
+    <ol>
+      <li><strong>Measure.</strong> Every {{.Every}}, the lab worker loads the page {{if .Last}}{{.Last.Runs}}{{else}}3{{end}} times in a real
+        browser, as a mid-range phone on a slow 4G network would (Lighthouse's mobile profile), with an empty cache, and keeps the
+        median. It reads LCP and CLS with Google's own <code>web-vitals</code> library, and lists the images actually downloaded.</li>
+      <li><strong>Learn.</strong> For {{paramDur .Params.Observation}}, and until enough runs have succeeded, nothing alerts: the
+        medians become this page's reference. A reset, or another URL, starts over.</li>
+      <li><strong>Baseline.</strong> Once learned, one message gives the reference with Google's verdict (good, needs improvement,
+        poor) — sent between 8:00 and 20:00. Alerts compare the page with itself: a page already slow when learned never
+        alerts for it, so this message is where it is said.</li>
+      <li><strong>Alert</strong> (to this probe's alert channels, never as downtime), on the median of the last {{if .Recent}}{{.Recent}}{{else}}runs{{end}}:
+        <ul>
+          <li><strong>LCP</strong> more than {{if .Pct}}+{{.Pct}}%{{else}}the drift %{{end}} over the reference{{if .LCPTrigger}} (and {{.LCPTrigger}}){{end}};</li>
+          <li><strong>CLS</strong> above {{if .CLSLimit}}{{.CLSLimit}}{{else}}0.1, or the reference + 0.05{{end}} — Google calls 0.1 good, 0.25 poor;</li>
+          <li><strong>page weight</strong> more than {{if .Pct}}+{{.Pct}}%{{else}}the drift %{{end}}{{if .WTrigger}} (and {{.WTrigger}}){{end}} — typically a heavy, unoptimised image;</li>
+          <li><strong>images without width/height</strong> beyond the reference's count, from the very next run: the browser cannot reserve their space, the page jumps.</li>
+        </ul>
+        Each warning clears once back under {{.Params.ClearPct}}% of what triggered it.</li>
+    </ol>
+  </details>
+</section>
+{{end}}
+
+<section class="panel section node-metrics">
+  <h3>Measurements{{if .Service}} {{template "info"}}The <strong>service</strong> row is the availability of the
+    target as a whole, consolidated across nodes with the <code>{{.Service.Policy}}</code> policy — the same rule as
+    the badge above. A node row is availability <em>as seen from that node</em>: a slow or unreachable path there is
+    not necessarily an outage of the service.{{template "/info"}}{{end}}</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Node</th><th>Status</th><th>Latency</th><th>24h</th><th>30d</th><th>1y</th></tr></thead>
+    <tbody>
+    {{with .Service}}
+      <tr class="service-row">
+        <td><strong>service</strong> <span class="mon-type">{{.Policy}}</span></td>
+        <td><span class="pill {{.Status}}">{{.Status}}</span></td>
+        <td>—</td>
+        <td>{{.Uptime24h}}</td>
+        <td>{{.Uptime30d}}</td>
+        <td>{{.Uptime1y}}</td>
+      </tr>
+    {{end}}
+    {{range .Sites}}
+      <tr>
+        <td><span class="node-dot" style="background:{{.Color}}"></span>{{.Site}}</td>
+        <td><span class="pill {{.Status}}">{{.Status}}</span></td>
+        <td>{{.Latency}}</td>
+        <td>{{.Uptime24h}}</td>
+        <td>{{.Uptime30d}}</td>
+        <td>{{.Uptime1y}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table></div>
+</section>
+
+{{if .Incidents}}
+<section class="panel section incidents">
+  <h3>Incidents</h3>
+  <table>
+    <thead><tr>{{if $multi}}<th>Node</th>{{end}}<th>Started</th><th>Duration</th><th>Reason</th><th></th></tr></thead>
+    <tbody>
+    {{range .Incidents}}
+      <tr class="{{if .Open}}open{{end}}">
+        {{if $multi}}<td>{{.Site}}</td>{{end}}
+        <td>{{.Started}}</td>
+        <td>{{.Duration}}</td>
+        <td class="reason">{{.Reason}}</td>
+        <td>{{if .Open}}<span class="pill down">ongoing</span>{{else}}<span class="pill up">resolved</span>{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+
+{{with .Maint}}{{if .Recent}}
+<section class="panel section maint-history">
+  <h3>Maintenance windows <span class="hint">· checks inside are left out of uptime and alert nobody</span></h3>
+  <table>
+    <thead><tr><th>From</th><th>To</th><th>Opened by</th><th>Reason</th><th></th></tr></thead>
+    <tbody>
+    {{range .Recent}}
+      <tr>
+        <td>{{.Start.Format "2006-01-02 15:04"}}</td>
+        <td>{{.End.Format "2006-01-02 15:04"}}</td>
+        <td>{{.By}}</td>
+        <td class="reason">{{.Reason}}</td>
+        <td>{{if .Running}}<span class="pill maint">running</span>{{else if .EndedBy}}<span class="hint">ended early by {{.EndedBy}}</span>{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}{{end}}
+
+<section class="panel section history">
+  <h3>Errors <span class="hint">· last {{.ErrorsSpan}}</span></h3>
+  {{if .Errors}}
+  <table>
+    <thead><tr>{{if $multi}}<th>Node</th>{{end}}<th>Time</th><th>Latency</th><th>Message</th></tr></thead>
+    <tbody>
+    {{range .Errors}}
+      <tr>
+        {{if $multi}}<td>{{.Site}}</td>{{end}}
+        <td>{{.Time.Format "2006-01-02 15:04:05"}}</td>
+        <td>{{fmtLatency .Latency}}</td>
+        <td class="reason">{{if .Maint}}<span class="pill maint" title="inside a maintenance window: left out of uptime">maintenance</span> {{end}}{{.Message}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{if .ErrorsMore}}<p class="hint">Showing the 25 most recent failures{{if $multi}} per node{{end}}.</p>{{end}}
+  {{else}}<p class="hint">No failed check in the last {{.ErrorsSpan}}.</p>{{end}}
+</section>
+
+{{if .Checks}}
+<details class="panel section history recent">
+  <summary><h3>Recent checks</h3></summary>
+  <table>
+    <thead><tr>{{if $multi}}<th>Node</th>{{end}}<th>Time</th><th>Status</th><th>Latency</th><th>Message</th></tr></thead>
+    <tbody>
+    {{range .Checks}}
+      <tr>
+        {{if $multi}}<td>{{.Site}}</td>{{end}}
+        <td>{{.Time.Format "2006-01-02 15:04:05"}}</td>
+        <td>{{if not .OK}}<span class="pill down">fail</span>{{else if .Warning}}<span class="pill warn">warn</span>{{else}}<span class="pill up">ok</span>{{end}}{{if .Maint}} <span class="pill maint" title="inside a maintenance window: left out of uptime">maint</span>{{end}}</td>
+        <td>{{fmtLatency .Latency}}</td>
+        <td class="reason">{{.Message}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+</details>
+{{end}}
+{{end}}
+
+{{/* maint_box: the running window as a banner with its controls, or a
+     folded form to open one. Any signed-in user who can see the probe may. */}}
+{{define "maint_box"}}{{$back := .Back}}{{with .Maint}}
+{{with .Active}}
+<div class="banner-maint">
+  <strong>Maintenance until {{.End.Format "15:04"}}</strong> · opened by {{.By}}: {{.Reason}}
+  <span class="banner-sites">· alerts muted on every node, left out of uptime</span>
+</div>
+{{end}}
+<details class="maint-box" id="maint-box">
+  <summary>{{if .Active}}Change or end the maintenance window{{else}}Open a maintenance window{{end}}</summary>
+  {{if .Active}}
+  <form method="post" action="/maintenance/extend" class="drift-form">
+    <input type="hidden" name="monitor" value="{{.Monitor}}"><input type="hidden" name="back" value="{{$back}}">
+    <label>End in <select name="hours">{{range .Hours}}<option value="{{.}}">{{.}}h</option>{{end}}</select></label>
+    <button type="submit" class="btn">Set the end</button>
+    <span class="hint">From now: longer or shorter.</span>
+  </form>
+  <form method="post" action="/maintenance/end" class="drift-form" onsubmit="return confirm('End the maintenance now? Alerts are back on at once.')">
+    <input type="hidden" name="monitor" value="{{.Monitor}}"><input type="hidden" name="back" value="{{$back}}">
+    <button type="submit" class="btn ghost">End now</button>
+  </form>
+  {{else}}
+  <form method="post" action="/maintenance/start" class="drift-form">
+    <input type="hidden" name="monitor" value="{{.Monitor}}"><input type="hidden" name="back" value="{{$back}}">
+    <label>For <select name="hours">{{range .Hours}}<option value="{{.}}">{{.}}h</option>{{end}}</select></label>
+    <label>Reason <input type="text" name="reason" required maxlength="200" size="36" placeholder="e.g. server upgrade"></label>
+    <button type="submit" class="btn">Start now</button>
+  </form>
+  <p class="hint">The checks keep running on every node, but alert nobody; the window is left out of uptime and SLA.
+    Its start and end are announced on this probe's alert channels. If the probe is still down when it ends, the DOWN alert goes out then.</p>
+  {{end}}
+</details>
+{{end}}{{end}}
+
+{{define "drift_box"}}{{$back := .Back}}{{with .Drift}}
+  <div class="drift-box" id="drift-{{.Monitor}}" hx-preserve="true">
+    <p><strong>Drift alert</strong> above <strong>+{{.Pct}}%</strong> over the reference
+      <span class="hint">· {{.Source}}{{if .By}}, set by {{.By}} on {{.At.Format "2006-01-02 15:04"}}{{end}}</span></p>
+    {{if .Timings}}<details class="drift-help">
+      <summary>How this alert works</summary>
+      <ol>
+        <li><strong>Measure.</strong> Every {{.Interval}}, each node fetches the whole page on a new connection
+          {{if .CacheBust}}with a unique <code>_eyoradar</code> parameter, so the request reaches the application
+          instead of the cache — the server time is the site's own generation time{{else}}as a visitor would: behind a
+          cache, the server time is mostly the cache's — set <code>cache_bust: true</code> to time the application{{end}}.</li>
+        <li><strong>Learn.</strong> For {{paramDur .Params.Observation}} (at least {{.Params.MinSamples}} measurements in the
+          same cache state), nothing alerts: the median of each phase becomes this page's <em>reference</em>, with the
+          spread of its server time (its noise). Changing the URL or <code>cache_bust</code>, or a reset, starts over.</li>
+        <li><strong>Compare.</strong> Then the median server time of the last {{paramDur .Params.Recent}} (at least
+          {{.Params.MinRecent}} measurements, so a single slow page never counts) is compared to the reference, on the node
+          closest to the site{{if .Judge}} — <strong>{{.Judge}}</strong>{{end}}: from a far node the network weighs more than the page.</li>
+        <li><strong>Alert.</strong> Above <strong>+{{.Pct}}%</strong> — and by at least twice the noise and
+          {{paramDur .Params.MinFloor}}, so a few milliseconds on a fast page never alert — a <strong>PERF DRIFT</strong>
+          warning goes to this probe's alert channels, once. It clears once the drift falls under {{.Params.ClearPct}}% of what
+          triggered it. It never counts as downtime.</li>
+      </ol>
+    </details>{{end}}
+    <details>
+      <summary>Tune</summary>
+      <form method="post" action="/perf/threshold" class="drift-form">
+        <input type="hidden" name="monitor" value="{{.Monitor}}"><input type="hidden" name="back" value="{{$back}}">
+        <label>Drift % <input type="number" name="pct" min="1" max="500" placeholder="{{.Default}}"
+          value="{{if eq .Source "this probe"}}{{.ProbePct}}{{else if .Group}}{{if .GroupPct}}{{.GroupPct}}{{end}}{{end}}"></label>
+        <label>For <select name="scope">
+          <option value="probe"{{if eq .Source "this probe"}} selected{{end}}>this probe only</option>
+          {{if .Group}}<option value="group"{{if ne .Source "this probe"}} selected{{end}}>every probe of {{.Group}}</option>{{end}}
+        </select></label>
+        <button type="submit" class="btn">Save</button>
+        <span class="hint">Empty: inherit ({{if .GroupPct}}group +{{.GroupPct}}%, {{end}}default +{{.Default}}%).</span>
+      </form>
+      <form method="post" action="/perf/reset" class="drift-form"
+            onsubmit="return confirm('Learn the reference again from now? Use it after an accepted change (a heavier page that is the new normal).')">
+        <input type="hidden" name="monitor" value="{{.Monitor}}"><input type="hidden" name="back" value="{{$back}}">
+        <button type="submit" class="btn ghost">Reset the reference</button>
+        <span class="hint">Learned again over the observation period; an open warning clears.</span>
+      </form>
+    </details>
+  </div>
+{{end}}{{end}}
+
+{{/* info opens a Grafana-style (i) next to a panel title, its text shown on
+     hover or focus; "/info" closes it. Content goes between the two. */}}
+{{define "info"}}<span class="info" tabindex="0" aria-label="About this panel">i<span class="info-tip" role="tooltip">{{end}}
+{{define "/info"}}</span></span>{{end}}
+
+{{/* detail_refresh_js keeps a detail page steady across its periodic refresh
+     (monitor.tmpl, service.tmpl). */}}
+{{define "detail_refresh_js"}}<script>
+// The fragment is replaced every minute. Hold its height until the new
+// charts are drawn — a page that shrinks for a frame makes the browser move
+// the scroll — and keep each <details> as the reader left it. A form being
+// filled in (a maintenance reason, a drift threshold) is never wiped: the
+// timed refresh waits until the reader leaves it.
+(function () {
+  var box = document.getElementById('detail'), state = {}, dirty = false;
+  function key(d) { var s = d.querySelector('summary'); return d.id || (s ? s.textContent.trim() : ''); }
+  box.addEventListener('input', function (e) { if (e.target.closest('form')) dirty = true; });
+  box.addEventListener('htmx:beforeRequest', function (e) {
+    var t = e.detail.requestConfig && e.detail.requestConfig.triggeringEvent;
+    if (t && t.target && t.target.id === 'win') return; // the reader asked for another window
+    var a = document.activeElement;
+    if (dirty || (a && box.contains(a) && a.closest('form'))) e.preventDefault();
+  });
+  box.addEventListener('htmx:beforeSwap', function () {
+    box.style.minHeight = box.offsetHeight + 'px';
+    state = {};
+    box.querySelectorAll('details').forEach(function (d) { state[key(d)] = d.open; });
+  });
+  box.addEventListener('htmx:afterSwap', function () {
+    box.querySelectorAll('details').forEach(function (d) { var k = key(d); if (k in state) d.open = state[k]; });
+  });
+  box.addEventListener('htmx:afterSettle', function () {
+    requestAnimationFrame(function () { box.style.minHeight = ''; });
+  });
+})();
+</script>{{end}}

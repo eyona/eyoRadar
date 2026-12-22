@@ -1,0 +1,27 @@
+{{define "content"}}
+<p><a href="/admin/agents" class="back">&larr; agents</a></p>
+<h2>{{if .IsNew}}New agent{{else}}Edit {{.Agent.Site}}{{end}}</h2>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+<form method="post" action="/admin/agents/save" class="settings-form">
+  {{if .IsNew}}<input type="hidden" name="new" value="1">{{end}}
+  {{if .From}}<input type="hidden" name="from" value="{{.From}}">{{end}}
+  <label>Site <small>(the label results from this agent are tagged with{{if not .IsNew}} — renaming keeps its
+    history: results, incidents, references and service membership follow the new name{{end}})</small>
+    <input type="text" name="site" value="{{.Agent.Site}}" required>
+  </label>
+  <label>URL <small>(base URL of the agent node)</small>
+    <input type="text" name="url" value="{{.Agent.URL}}" placeholder="https://probe-ext.example.com" required>
+  </label>
+  <label>Token <small>(the agent's agent_token, sent as a bearer)</small>
+    <input type="password" name="token" value="{{.Agent.Token}}" autocomplete="off"
+      {{if .TokenSet}}placeholder="saved — leave empty to keep it"{{else}}required{{end}}>
+  </label>
+  <label>Poll interval <small>(blank = default)</small>
+    <input type="text" name="poll_interval" value="{{.Agent.PollInterval}}" placeholder="30s">
+  </label>
+  <label>Stale after <small>(blank = 3 × poll interval)</small>
+    <input type="text" name="stale_after" value="{{.Agent.StaleAfter}}" placeholder="90s">
+  </label>
+  <button type="submit" class="btn">Save</button>
+</form>
+{{end}}

@@ -1,0 +1,270 @@
+# eyoRadar example configuration.
+# Copy to eyoradar.yaml, adapt, then run: ./eyoradar -config eyoradar.yaml
+#
+# NODE IDENTITY vs MANAGED CONFIG
+# This file's node-identity keys — listen, database, role, site, agent_token,
+# retention — define this node and are read on every start / SIGHUP.
+# Everything else (site_title, consolidation, defaults, alerts, agents, monitors,
+# services, status_pages, auto_service_by_name, results_retention,
+# incidents_retention, success_retention) is a FIRST-RUN SEED: it is imported into the SQLite
+# database the first time the node starts with an empty database, then managed
+# from the admin UI (/admin). Editing those sections here afterwards has no effect.
+#
+# `eyoradar -export full` writes the current managed config back in this shape —
+# a backup, or a seed for another node (`-export probes` for probes only).
+#
+# Create the first admin (this turns on authentication):
+#   ./eyoradar -config eyoradar.yaml -adduser alice
+# Then manage users, probes, alerts, agents, services and public status pages
+# from /admin. Services associate probes across nodes into consolidated targets.
+
+listen: ":8080"          # web UI bind address
+database: "eyoradar.db"   # SQLite file
+retention: 8760h         # fallback prune age (1 year — SLA/legal); split per-kind in /admin/settings
+# success_retention: 720h # raw ok checks trimmed early (default 30 days) — failures and the
+                          # hourly SLA counters keep the full window; uptime figures are unaffected
+site_title: "eyoRadar Status"
+description: ""          # one line under the title on public pages (managed in /admin)
+
+# High availability of alert delivery (see docs/HA.md). Both optional.
+# public_url:    "https://eyoradar.example.com"   # appended to alerts this node sends (names the source)
+# heartbeat_url: "https://hc-ping.com/<uuid>"    # external dead-man's-switch pinged every minute
+# secure_cookies: true                           # force Secure session cookie (auto when public_url is https)
+
+# --- Multi-site (all optional; omit everything for a classic single instance) ---
+# The same binary runs as a hub (default) or an agent.
+role: "hub"              # hub (default) polls agents & consolidates | agent = sensor only
+site: "local"            # label for THIS instance's own results (default "local")
+consolidation: "all-up"  # all-up (default) | any-up | quorum  — how sites combine per monitor
+
+# A hub polls these agents and ingests their results tagged with each `site`.
+# See the commented agent block near the bottom for the matching agent config.
+agents:
+  - site: "edge"                 # tag applied to this agent's results
+    url: "https://probe-ext.example.com"
+    token: "${AGENT_TOKEN}"         # bearer token; must match the agent's agent_token
+    poll_interval: 30s              # default: defaults.interval
+    stale_after: 90s                # site shown "stale" past this; default 3 × poll_interval
+
+# On an AGENT, set agent_token to expose GET /api/results to its hub:
+# role: "agent"
+# site: "edge"
+# agent_token: "${AGENT_TOKEN}"
+# hub_url: "https://eyoradar.example.com"   # to pull probes the hub deploys to it (docs/HA.md)
+# hub_watch:                                # alert when the hub stops answering; on by default
+#   after: 3m                               # default; at least 1m
+#   alerts: [signal]                        # default: defaults.alerts
+
+# Any value may reference an environment variable with ${VAR} syntax —
+# handy for secrets: pass: "${FREEMOBILE_KEY}". A bare $ is left alone.
+# Startup fails if a referenced variable is undefined.
+
+# Defaults applied to any monitor that omits the field.
+defaults:
+  retries: 0             # re-run a failing check before recording it (0-5); absorbs transient blips.
+                         # On a probe, an explicit `retries: 0` opts out of this default.
+  interval: 60s
+  timeout: 10s
+  failure_threshold: 3   # consecutive failures before a DOWN alert fires
+  realert: 1h            # remind while still down (omit or 0 = single DOWN alert)
+  alerts: [ops-telegram]
+
+# Named notifiers, referenced by monitors via `alerts: [...]`.
+# Default type is a shoutrrr URL — supports telegram, smtp, discord, slack,
+# ntfy, gotify, pushover, generic webhooks and more.
+# See https://shoutrrr.nickfedor.com/services/overview/
+alerts:
+  ops-telegram:
+    url: "telegram://TOKEN@telegram?chats=123456789"
+  ops-mail:
+    url: "smtp://user:password@mail.example.com:587/?from=eyoradar@example.com&to=ops@example.com"
+  ntfy:
+    url: "ntfy://ntfy.sh/my-eyoradar-topic"
+  sms-boss:                # French Free Mobile SMS API
+    type: freemobile
+    user: "12345678"       # your Free Mobile login
+    pass: "AbCdEfGh1234"   # the API key from your subscriber area
+  signal-ops:              # signal-cli-rest-api gateway (POST /v2/send)
+    type: signal
+    url: "https://signal-api.example.com/v2/send"
+    number: "+33600000000"              # sender registered on the gateway
+    recipients: ["+33611111111", "+33622222222"]
+    # High availability: extra gateways tried in order if the primary fails, so a
+    # dead gateway host never swallows an alert. Run one per node (one Signal
+    # account, second gateway linked as a device). See docs/HA.md.
+    # fallback_urls: ["https://api:${SIGNAL_TOKEN}@gw-ca.example.com/v2/send"]
+    # signal-cli-rest-api has NO built-in auth (trusted-network only). Put a
+    # gateway with auth + IP allowlist in front (e.g. codeshelldev/secured-
+    # signal-api) and embed the token as HTTP Basic credentials in the URL —
+    # eyoRadar sends Authorization: Basic automatically from the userinfo:
+    #   url: "https://api:${SIGNAL_TOKEN}@signal-api.example.com/v2/send"
+
+# Route the alerts of a whole category, or of one group in it, to extra
+# channels (a client's probes to the client's Slack) — `match` is the dashboard
+# tab or tab/group, case-insensitive. Added to the default channels unless
+# `replace: true`. A probe with its own `alerts:` keeps it. Seeded on first run,
+# then managed in /admin/alerts.
+# alert_routes:
+#   - match: clients/acme
+#     alerts: [ops-mail]
+
+# Users & access: eyoRadar has no accounts until you create one. Create the first
+# admin with `eyoradar -adduser <name>` — this turns on authentication (the
+# dashboard is public until then). Admins then manage users, probes and public
+# /status/<name> pages from /admin.
+#
+# Monitors below are IMPORTED ONCE, on first run (empty database). After that the
+# database is authoritative: add/edit/enable/delete probes from /admin/probes
+# (changes apply live, no restart). Global settings above still reload on SIGHUP.
+monitors:
+  # --- HTTP/HTTPS: status code, body regex, TLS certificate expiry ---
+  - name: website
+    category: "Clients" # optional: top-level dashboard tab (a level above group)
+    group: "Public"     # optional: monitors sharing a group are shown together
+    type: http
+    url: "https://example.com/api/health"
+    method: GET                       # default GET
+    headers:
+      Authorization: "Bearer xyz"
+    expect_status: 200                # assert exact status code (omit = any 2xx)
+    body_regex: '"status"\s*:\s*"ok"' # response body must match
+    cert_expiry_warn: 336h            # WARN if TLS cert expires within 14 days (omit = disabled).
+                                      # A warning keeps the service UP (amber state, notification);
+                                      # only an expired/invalid certificate fails the check.
+    # timings: 15m                    # web performance: a cold full-page measurement every 15m,
+                                      # split into DNS / connect / TLS / server / transfer (min 1m).
+    # cache_bust: true                # timings bypass caches (unique query parameter).
+    # insecure: true                  # ignore the certificate: self-signed, expired, wrong name.
+                                      # Status and body are still checked; no expiry warning.
+    # vitals: 1h                      # Core Web Vitals (LCP, CLS, page weight, images without size)
+                                      # from the external `pagespeed` lab worker (min 15m).
+    interval: 30s
+    timeout: 5s
+    alerts: [ops-telegram, sms-boss]
+
+  # --- Websocket: real handshake (Sec-WebSocket-Accept verified), ping/pong,
+  #     then a clean close (1000) — an http probe forging the upgrade headers
+  #     leaves an abnormal closure (1006) in the server's logs on every check ---
+  - name: chat-signaling
+    type: websocket
+    url: "wss://chat.example.com/signaling"  # the https:// spelling works too
+    headers:                                 # optional; Upgrade/Connection/Sec-WebSocket-* are set by the probe
+      Origin: "https://chat.example.com"
+    cert_expiry_warn: 336h
+
+  # --- PostgreSQL: rule applied to first column of first row ---
+  - name: main-db
+    type: postgres
+    dsn: "postgres://monitor:secret@db1:5432/app?sslmode=disable"
+    query: "SELECT count(*) FROM jobs WHERE status = 'stuck'"
+    rule: "== 0"
+    # rules: "> N", ">= N", "< N", "<= N", "== x", "!= x", "~ regex", "rows > 0"
+
+  # --- Oracle (pure Go driver, no client install needed) ---
+  - name: erp-oracle
+    type: oracle
+    dsn: "oracle://monitor:secret@erp-host:1521/ORCLPDB1"
+    query: "SELECT status FROM v$instance"
+    rule: "~ OPEN"
+
+  # --- Rule on row count instead of first value ---
+  - name: heartbeats
+    type: postgres
+    dsn: "postgres://monitor:secret@db1:5432/app"
+    query: "SELECT id FROM heartbeats WHERE ts > now() - interval '5 minutes'"
+    rule: "rows > 0"
+
+  # --- ICMP ping ---
+  - name: gateway
+    type: ping
+    host: "192.168.1.1"
+    count: 3            # packets per check; fails if all are lost
+    privileged: false   # false = unprivileged ICMP; may need:
+                        #   sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
+                        # true = raw sockets; needs root or:
+                        #   sudo setcap cap_net_raw+ep ./eyoradar
+    interval: 15s
+    timeout: 5s
+
+  # --- Redis: connect + optional AUTH + PING ---
+  - name: cache
+    type: redis
+    host: "10.0.0.5"
+    port: 6379            # default 6379
+    password: "${REDIS_PASSWORD}"   # omit if no AUTH
+
+  # --- Elasticsearch index freshness: hours since max(timestamp_field) ---
+  - name: es-broadcasts
+    type: elasticsearch
+    url: "http://es-host:9200"
+    index: "broadcasts"
+    timestamp_field: "start_date"
+    rule: "< 3"           # alert if the newest document is more than 3h old
+
+  # --- Prometheus metrics: rule must hold for every matching series ---
+  - name: node1-disk
+    type: prometheus
+    url: "http://node1:9100/metrics"
+    metric: "node_filesystem_avail_bytes"
+    labels: { mountpoint: "/" }   # optional exact-match label selectors
+    rule: "> 5e9"
+    alerts: [ops-mail]
+
+  # --- SMTP: banner + EHLO, optional STARTTLS/SMTPS, TLS cert expiry ---
+  - name: mail-out
+    type: smtp
+    host: "smtp.example.com"
+    port: 587              # default 25; 587 if starttls; 465 if smtps
+    starttls: true         # upgrade the plain connection with STARTTLS
+    # smtps: true          # or: implicit TLS on 465 (mutually exclusive with starttls)
+    expect_banner: "ESMTP" # optional regex asserted on the 220 greeting
+    cert_expiry_warn: 336h # warn 14 days before the TLS certificate expires
+
+  # --- IMAP: banner + CAPABILITY, optional real LOGIN ---
+  - name: imap
+    type: imap
+    host: "imap.example.com"
+    tls: true              # implicit IMAPS on 993 (default port 143 without tls)
+    username: "probe@example.com"   # optional: omit for a banner/capability-only check
+    password: "${IMAP_PASSWORD}"
+    cert_expiry_warn: 336h
+
+  # --- POP3: banner + optional USER/PASS/STAT ---
+  - name: pop
+    type: pop
+    host: "pop.example.com"
+    tls: true              # implicit POP3S on 995 (default port 110 without tls)
+    username: "probe@example.com"
+    password: "${POP_PASSWORD}"
+
+  # --- DNS: query a specific resolver for a record, rule on count or value ---
+  - name: dns-a
+    type: dns
+    host: "9.9.9.9"        # resolver to query (omit = system resolver)
+    port: 53               # default 53
+    protocol: udp          # udp (default) | tcp
+    query: "example.com"   # the name to resolve
+    record_type: A         # A|AAAA|MX|TXT|NS|CNAME|SOA|PTR
+    rule: "rows > 0"       # or a value rule, e.g. "~ ^93\\.184\\." on the first answer
+
+  # --- CARP: OPNsense firewall virtual-IP state via its API ---
+  - name: fw01-carp
+    type: carp
+    url: "https://fw01.lan"
+    api_key: "${OPNSENSE_KEY}"
+    api_secret: "${OPNSENSE_SECRET}"
+    insecure: true         # skip TLS verification (self-signed lab certs)
+    # vhid: 1              # optional: watch a single VHID (omit = all CARP VIPs)
+    expect_state: any-consistent   # MASTER | BACKUP | any-consistent (default; flags INIT)
+
+  # --- BGP: session state via a routing-daemon exporter (default), or TCP:179 ---
+  - name: transit-peer
+    type: bgp
+    mode: exporter         # exporter (default, reuses prometheus) | active (TCP:179 only)
+    source_url: "http://router:9179/metrics"
+    metric: "frr_bgp_peer_state"        # FRR/Quagga/BIRD2 FSM gauge (Established = 6)
+    labels: { peer: "203.0.113.1" }
+    peer: "203.0.113.1"
+    local_as: 65000
+    peer_as: 65001         # iBGP if local_as == peer_as, else eBGP (shown in alerts)
+    expect_state: Established           # FSM name or a raw number

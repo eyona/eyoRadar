@@ -1,0 +1,28 @@
+services:
+  eyoradar:
+    build: .
+    image: eyoradar:local
+    container_name: eyoradar
+    restart: unless-stopped
+    ports:
+      - "8080:8080"            # match your config's `listen:` port
+    volumes:
+      # Config lives on the host filesystem — edit it directly, no docker
+      # volume. `docker compose kill -s HUP eyoradar` reloads it.
+      - ./eyoradar.yaml:/etc/eyoradar/eyoradar.yaml:ro
+      # Persistent data on the host filesystem too: the SQLite file (monitors,
+      # users, results, incidents, status pages). Back up by copying ./data.
+      - ./data:/data
+    environment:
+      - TZ=Europe/Paris
+      # Secrets referenced as ${VAR} in the config are read from the process
+      # environment — set them here or in a .env file (see env_file below).
+    # env_file: .env
+
+    # --- ping monitors (optional) ---
+    # Unprivileged ping (privileged: false) needs the ping group range opened:
+    # sysctls:
+    #   - net.ipv4.ping_group_range=0 2147483647
+    # Privileged ping (privileged: true) needs raw sockets instead:
+    # cap_add:
+    #   - NET_RAW

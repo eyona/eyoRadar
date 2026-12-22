@@ -1,0 +1,57 @@
+{{define "content"}}
+<div class="dash-head">
+  <h1>Overview</h1>
+  <span class="refresh" title="the dashboard refreshes itself">auto-refresh 10s</span>
+</div>
+<div id="monitors" hx-get="/fragments/monitors" hx-trigger="every 10s" hx-swap="innerHTML">
+{{template "monitors_fragment" .}}
+</div>
+<script>
+// Category tabs. The fragment (tab bar + all panels) is re-rendered every 10s by
+// HTMX; the active tab lives in the URL hash so it survives each swap, and is
+// re-applied on load, after every swap, and on hashchange.
+(function () {
+  function tabs()   { return Array.prototype.slice.call(document.querySelectorAll('#monitors .tab')); }
+  function panels() { return Array.prototype.slice.call(document.querySelectorAll('#monitors .cat-panel')); }
+  function apply() {
+    var ts = tabs();
+    if (!ts.length) return;                 // untabbed dashboard: nothing to do
+    var want = location.hash.replace(/^#/, '');
+    var known = ts.map(function (t) { return t.dataset.cat; });
+    if (known.indexOf(want) === -1) want = known[0];
+    ts.forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.cat === want)); });
+    panels().forEach(function (p) { p.hidden = (p.dataset.cat !== want); });
+  }
+  document.addEventListener('click', function (e) {
+    var tab = e.target.closest && e.target.closest('.tab');
+    if (!tab) return;
+    location.hash = tab.dataset.cat;        // triggers hashchange -> apply()
+  });
+  window.addEventListener('hashchange', apply);
+  document.body.addEventListener('htmx:afterSwap', apply);
+  apply();
+})();
+// Collapsible group rows: a collapsed row stays collapsed across the 10s
+// refresh and across visits (per browser, best effort).
+(function () {
+  var KEY = 'eyoradar.collapsed';
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }
+  function save(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} }
+  function apply() {
+    var c = load();
+    document.querySelectorAll('#monitors details.row').forEach(function (d) {
+      d.open = !c[d.dataset.row];
+    });
+  }
+  document.addEventListener('toggle', function (e) {
+    var d = e.target;
+    if (!d.matches || !d.matches('details.row')) return;
+    var c = load();
+    if (d.open) delete c[d.dataset.row]; else c[d.dataset.row] = 1;
+    save(c);
+  }, true);
+  document.body.addEventListener('htmx:afterSwap', apply);
+  apply();
+})();
+</script>
+{{end}}

@@ -1,0 +1,63 @@
+{{define "content"}}
+<p><a href="/admin" class="back">&larr; admin</a></p>
+<h2>Users</h2>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+
+<section class="admin-form">
+  <h3>New user</h3>
+  <form method="post" action="/admin/users/create" class="row-form">
+    <input type="text" name="username" placeholder="username" required>
+    <input type="password" name="password" placeholder="password (min 8)" required>
+    <select name="role"><option value="user">user</option><option value="admin">admin</option></select>
+    <input type="text" name="scope" placeholder="scope (required for a user)">
+    <button type="submit" class="btn">Create</button>
+  </form>
+  <p class="hint">Scope is what a <em>user</em> sees and may change (drift threshold, maintenance windows):
+  comma-separated categories or <code>category/group</code> entries, e.g. <code>clients/acme, clients/foo</code>
+  or <code>internal</code> (probes without a category). A user without a scope sees nothing.
+  Admins always see everything.</p>
+</section>
+
+<table>
+  <thead><tr><th>User</th><th>Role</th><th>Reset password</th><th>Role</th><th>Scope</th><th></th></tr></thead>
+  <tbody>
+  {{range .Users}}
+    <tr>
+      <td>{{.Username}}</td>
+      <td>{{.Role}}</td>
+      <td>
+        <form method="post" action="/admin/users/password" class="row-form">
+          <input type="hidden" name="username" value="{{.Username}}">
+          <input type="password" name="password" placeholder="new password" required>
+          <button type="submit" class="linkbtn">set</button>
+        </form>
+      </td>
+      <td>
+        <form method="post" action="/admin/users/role" class="row-form">
+          <input type="hidden" name="username" value="{{.Username}}">
+          <select name="role">
+            <option value="user"{{if not .IsAdmin}} selected{{end}}>user</option>
+            <option value="admin"{{if .IsAdmin}} selected{{end}}>admin</option>
+          </select>
+          <button type="submit" class="linkbtn">apply</button>
+        </form>
+      </td>
+      <td>
+        {{if .IsAdmin}}<span class="hint">everything</span>{{else}}
+        <form method="post" action="/admin/users/scope" class="row-form">
+          <input type="hidden" name="username" value="{{.Username}}">
+          <input type="text" name="scope" value="{{.Scope}}" placeholder="nothing: set a scope">
+          <button type="submit" class="linkbtn">set</button>
+        </form>{{if not .Scope}}<span class="pill down" title="a user without a scope sees nothing">sees nothing</span>{{end}}{{end}}
+      </td>
+      <td>
+        <form method="post" action="/admin/users/delete" onsubmit="return confirm('Delete {{.Username}}?')">
+          <input type="hidden" name="username" value="{{.Username}}">
+          <button type="submit" class="linkbtn">delete</button>
+        </form>
+      </td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}

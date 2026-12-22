@@ -1,0 +1,50 @@
+{{define "content"}}
+<p><a href="/admin" class="back">&larr; admin</a></p>
+<h2>Settings</h2>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+{{if .Saved}}<p class="saved">Settings saved and applied.</p>{{end}}
+<p class="hint">These are managed in the database. Node identity (listen address, database
+path, site, role, agent token) stays in the config file.</p>
+
+<form method="post" action="/admin/settings/save" class="settings-form">
+  <label>Site title
+    <input type="text" name="site_title" value="{{.Settings.SiteTitle}}">
+  </label>
+  <label>Description <small>(one line, shown under the title on public pages)</small>
+    <input type="text" name="description" value="{{.Settings.Description}}" maxlength="200">
+  </label>
+  <label class="check">
+    <input type="checkbox" name="auto_service_by_name" value="1"{{if .Settings.AutoServiceByName}} checked{{end}}>
+    Auto-consolidate probes with the same name across nodes into a service
+  </label>
+  <label>Consolidation policy
+    <select name="consolidation">
+      {{$c := .Settings.Consolidation}}
+      <option value="all-up"{{if eq $c "all-up"}} selected{{end}}>all-up (every site must be up)</option>
+      <option value="any-up"{{if eq $c "any-up"}} selected{{end}}>any-up (at least one site up)</option>
+      <option value="quorum"{{if eq $c "quorum"}} selected{{end}}>quorum (majority up)</option>
+    </select>
+  </label>
+
+  <fieldset>
+    <legend>Defaults applied to probes that omit the field</legend>
+    <label>Interval <input type="text" name="default_interval" value="{{.Settings.DefaultInterval}}" placeholder="60s"></label>
+    <label>Timeout <input type="text" name="default_timeout" value="{{.Settings.DefaultTimeout}}" placeholder="10s"></label>
+    <label>Failure threshold <input type="number" name="default_failure_threshold" min="1" value="{{.Settings.DefaultFailureThreshold}}"></label>
+    <label>Retries <small>(re-run a failing check before recording it; 0 = off)</small> <input type="number" name="default_retries" min="0" max="{{maxRetries}}" value="{{.Settings.DefaultRetries}}"></label>
+    <label>Realert (0 = off) <input type="text" name="default_realert" value="{{.Settings.DefaultRealert}}" placeholder="0s"></label>
+    <label>Alert channels (comma-separated) <input type="text" name="default_alerts" value="{{join .Settings.DefaultAlerts ", "}}"></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Retention (Go duration; default 1 year = 8760h — good for SLA/legal evidence. Empty = node default)</legend>
+    <label>Stats / check results <input type="text" name="results_retention" value="{{.Settings.ResultsRetention}}" placeholder="8760h"></label>
+    <label>Alerts / incident history <input type="text" name="incidents_retention" value="{{.Settings.IncidentsRetention}}" placeholder="8760h"></label>
+    <label>Raw successful checks <small>(they serve no view past a few weeks but are most of the database;
+      failures and the hourly SLA counters always keep the full stats window. Empty = same as stats)</small>
+      <input type="text" name="success_retention" value="{{.Settings.SuccessRetention}}" placeholder="720h"></label>
+  </fieldset>
+
+  <button type="submit" class="btn">Save</button>
+</form>
+{{end}}

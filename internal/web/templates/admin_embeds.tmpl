@@ -1,0 +1,37 @@
+{{define "content"}}
+<p><a href="/admin" class="back">&larr; admin</a></p>
+<div class="detail-head"><h2>Status modules</h2></div>
+<p class="hint">A small status panel other sites can show in their own pages. Each module names the sites allowed to
+show it: browsers refuse it anywhere else. It is public and carries only your own labels, a state and an availability figure.</p>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+<table>
+  <thead><tr><th>Module</th><th>Title</th><th>Look</th><th>Allowed sites</th><th>State</th><th></th></tr></thead>
+  <tbody>
+  {{range .Embeds}}
+    <tr>
+      <td><a href="/admin/embeds/edit/{{.Slug}}">{{.Slug}}</a></td>
+      <td>{{.Title}}</td>
+      <td>{{.Look}}</td>
+      <td>{{if .Origins}}{{join .Origins ", "}}{{else}}<span class="pill warn">none</span>{{end}}</td>
+      <td>{{if .Enabled}}<span class="pill up">enabled</span>{{else}}<span class="pill pending">disabled</span>{{end}}</td>
+      <td>
+        <form method="post" action="/admin/embeds/delete" onsubmit="return confirm('Delete module {{.Slug}}? The sites that show it will show nothing.')">
+          <input type="hidden" name="slug" value="{{.Slug}}">
+          <button type="submit" class="linkbtn">delete</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="6" class="hint">No module yet.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+<section class="admin-form">
+  <h3>New module</h3>
+  <form method="post" action="/admin/embeds/create" class="row-form">
+    <input type="text" name="slug" placeholder="slug (a-z0-9-)" required>
+    <input type="text" name="title" placeholder="title (optional)">
+    <button type="submit" class="btn">Create</button>
+  </form>
+</section>
+{{end}}

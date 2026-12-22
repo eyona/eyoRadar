@@ -1,0 +1,86 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="/static/favicon.png">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<script src="/static/htmx.min.js"></script>
+<script src="/static/charts.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a href="/" class="brand"><img src="/static/logo.svg" alt="eyoRadar" class="logo"><span>{{if .Nav.SiteTitle}}{{.Nav.SiteTitle}}{{else}}{{.Title}}{{end}}</span></a>
+  <nav class="topnav">
+    {{if .Nav.Username}}
+      {{template "nav_down" .Nav}}
+      <a href="/" class="nav-dash">Dashboard</a>
+      {{if .Nav.IsAdmin}}<a href="/admin">Admin</a>{{end}}
+      <span class="who">{{.Nav.Username}}</span>
+      <form method="post" action="/logout"><button type="submit" class="linkbtn">Sign out</button></form>
+    {{else if .Nav.AuthActive}}
+      <a href="/login">sign in</a>
+    {{end}}
+  </nav>
+</header>
+<main>
+{{template "content" .}}
+</main>
+<footer>
+  {{template "credits"}}{{if .Nav.Version}} · <span class="version" title="running release">{{.Nav.Version}}</span>{{end}}
+</footer>
+</body>
+</html>
+{{end}}
+
+{{/* nav_down is the header's "N down" flag. The page's timed refresh swaps it
+     out of band (nav_down_oob), so it follows the probes instead of staying
+     as the page was loaded. */}}
+{{define "nav_down"}}<span id="nav-down">{{if gt .DownNow 0}}<a class="alert-flag" href="/#down" title="probes down now">&#9888; {{.DownNow}} down</a>{{end}}</span>{{end}}
+{{define "nav_down_oob"}}<span id="nav-down" hx-swap-oob="true">{{if gt .DownNow 0}}<a class="alert-flag" href="/#down" title="probes down now">&#9888; {{.DownNow}} down</a>{{end}}</span>{{end}}
+
+{{/* credits is the single Eyona/Gjallar attribution, shared by this layout's
+     footer and the standalone landing page — edit it here, once. */}}
+{{define "credits"}}<a href="https://eyona.com" target="_blank" rel="noopener noreferrer">eyoRadar</a> &copy; Eyona —
+  <a href="https://github.com/eyona/eyoRadar" target="_blank" rel="noopener noreferrer">source on GitHub</a> —
+  a fork of <a href="https://github.com/brvier/Gjallar" target="_blank" rel="noopener noreferrer">Gjallar</a> by Benoît HERVIER (MIT){{end}}
+
+{{define "sortable_js"}}
+<script>
+// Sortable tables (table.sortable with th > button.th-sort[data-key]): click a
+// header to sort by that column, again to reverse. Rows carry their values as
+// data-* attributes; empty cells sort last, ties fall back to data-name. The
+// choice survives reloads (per browser, best effort, keyed by data-sort-key).
+document.querySelectorAll('table.sortable').forEach(function (table) {
+  var tbody = table.tBodies[0];
+  var storeKey = table.dataset.sortKey;
+  var coll = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
+  function apply(key, dir) {
+    var rows = Array.prototype.slice.call(tbody.rows).filter(function (r) { return r.dataset.name !== undefined; });
+    rows.sort(function (a, b) {
+      var x = a.dataset[key] || '', y = b.dataset[key] || '';
+      if (!x !== !y) return x ? -1 : 1; // empty last, whatever the direction
+      return dir * coll.compare(x, y) || coll.compare(a.dataset.name, b.dataset.name);
+    });
+    rows.forEach(function (r) { tbody.appendChild(r); });
+    table.querySelectorAll('.th-sort').forEach(function (b) {
+      b.parentNode.setAttribute('aria-sort', b.dataset.key === key ? (dir > 0 ? 'ascending' : 'descending') : 'none');
+    });
+  }
+  table.querySelectorAll('.th-sort').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var dir = b.parentNode.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+      apply(b.dataset.key, dir);
+      try { localStorage.setItem(storeKey, b.dataset.key + ':' + dir); } catch (e) {}
+    });
+  });
+  try {
+    var saved = (localStorage.getItem(storeKey) || '').split(':');
+    if (saved[0] && table.querySelector('.th-sort[data-key="' + saved[0] + '"]')) apply(saved[0], +saved[1] || 1);
+  } catch (e) {}
+});
+</script>
+{{end}}

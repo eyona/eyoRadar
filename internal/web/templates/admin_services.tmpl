@@ -1,0 +1,37 @@
+{{define "content"}}
+<p><a href="/admin" class="back">&larr; admin</a></p>
+<h2>Services</h2>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+<p class="hint">A service groups probes from several nodes into one logical target. Its status
+is consolidated across members and a divergence alert fires when they disagree.</p>
+
+<section class="admin-form">
+  <h3>New service</h3>
+  <form method="post" action="/admin/services/create" class="row-form">
+    <input type="text" name="name" placeholder="name (a-z0-9-)" required>
+    <input type="text" name="title" placeholder="title (optional)">
+    <button type="submit" class="btn">Create</button>
+  </form>
+</section>
+
+<table>
+  <thead><tr><th>Name</th><th>Title</th><th></th><th></th></tr></thead>
+  <tbody>
+  {{range .Services}}
+    <tr>
+      <td><a href="/admin/services/edit/{{.Name}}">{{.Name}}</a></td>
+      <td>{{.Title}}</td>
+      <td><a href="/admin/services/edit/{{.Name}}">members</a></td>
+      <td>
+        <form method="post" action="/admin/services/delete" onsubmit="return confirm('Delete service {{.Name}}?')">
+          <input type="hidden" name="name" value="{{.Name}}">
+          <button type="submit" class="linkbtn">delete</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="4" class="hint">No services yet.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}

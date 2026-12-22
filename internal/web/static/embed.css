@@ -1,0 +1,68 @@
+/* Status modules (/embed/<slug>), shown in other sites' pages. A look sets the
+   shape, colors-* the palette, --accent the color of "ok". No dark color-scheme:
+   one that differs from the iframe's makes browsers paint an opaque backdrop. */
+:root {
+  --accent: #34c77b;
+  --bg: #121214; --line: rgba(255, 255, 255, .09); --strong: #fafafa; --text: #c9c9cf; --muted: #9a9aa3;
+  --down: #ff6a5c; --maint: #8fb0ff; --unknown: #9a9aa3;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+.colors-light {
+  --bg: #fff; --line: rgba(20, 24, 35, .11); --strong: #12141a; --text: #3b3f4a; --muted: #656a78;
+  --down: #c4342a; --maint: #2f55c8; --unknown: #656a78;
+}
+.colors-light:not([style]) { --accent: #14794a; }
+@media (prefers-color-scheme: light) {
+  .colors-auto {
+    --bg: #fff; --line: rgba(20, 24, 35, .11); --strong: #12141a; --text: #3b3f4a; --muted: #656a78;
+    --down: #c4342a; --maint: #2f55c8; --unknown: #656a78;
+  }
+  .colors-auto:not([style]) { --accent: #14794a; }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; color-scheme: light; }
+body[hidden] { display: none; }
+.module { color: var(--text); font: 14px/1.45 var(--sans); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+header, footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 16px; padding: 12px 16px; }
+.title { display: inline-flex; align-items: center; gap: 10px; color: var(--strong); font-weight: 600; }
+.headline { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+ul { list-style: none; margin: 0; padding: 0 16px; }
+li { display: grid; grid-template-columns: auto minmax(5.5em, auto) minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.label { color: var(--strong); font-weight: 500; }
+.detail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { --c: var(--unknown); width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.ok .dot { --c: var(--accent); }
+.down .dot { --c: var(--down); }
+.maint .dot { --c: var(--maint); }
+.state { font-size: 13px; color: var(--muted); }
+li.ok .state, .headline.ok { color: var(--accent); }
+li.down .state, .headline.down { color: var(--down); font-weight: 600; }
+li.maint .state, .headline.maint { color: var(--maint); }
+footer { padding: 10px 16px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.window { display: none; }
+
+/* a monospace window, its three buttons, a glow behind */
+.look-terminal .module { font: 13px/1.5 var(--mono); border-radius: 20px; padding: 10px 6px 6px;
+  background: radial-gradient(120% 90% at 100% 0, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--bg); }
+.look-terminal .title { color: var(--muted); font-weight: 400; }
+.look-terminal .window { display: block; width: 7px; height: 7px; margin-right: 22px; border-radius: 50%; background: #f0685e; box-shadow: 11px 0 #f5bd4f, 22px 0 #58c26a; }
+.look-terminal li { padding: 10px 0; }
+.look-terminal .label { font-weight: 600; }
+.look-terminal .ok .dot { box-shadow: 0 0 8px color-mix(in srgb, var(--c) 70%, transparent); }
+
+/* lines only: it takes the page's own background */
+.look-minimal .module { background: none; border: 0; border-radius: 0; }
+.look-minimal :is(header, footer, ul) { padding-left: 0; padding-right: 0; }
+
+/* one line */
+.look-badge .module { display: inline-flex; align-items: center; gap: 12px; padding: 6px 14px; border-radius: 999px; }
+.look-badge :is(.title, ul, .updated) { display: none; }
+.look-badge :is(header, footer) { padding: 0; border: 0; }
+.look-badge .headline { color: var(--strong); font-weight: 500; white-space: nowrap; }
+
+@media (max-width: 380px) {
+  li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .detail { display: none; }
+}

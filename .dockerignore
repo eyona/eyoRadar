@@ -1,0 +1,15 @@
+# Keep the build context small and free of local state.
+.git
+.github
+*.db
+*.db-wal
+*.db-shm
+/eyoradar
+eyoradar.yaml
+.env
+logo.png
+*.md
+!CHANGELOG.md
+docs
+deploy
+publish

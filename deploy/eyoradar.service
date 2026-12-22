@@ -1,0 +1,29 @@
+[Unit]
+Description=eyoRadar monitoring service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=eyoradar
+Group=eyoradar
+WorkingDirectory=/var/lib/eyoradar
+ExecStart=/usr/local/bin/eyoradar -config /etc/eyoradar/eyoradar.yaml
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+
+# Needed for ping monitors with privileged: true (raw ICMP sockets).
+# For privileged: false, instead make sure the sysctl allows it:
+#   net.ipv4.ping_group_range = 0 2147483647
+AmbientCapabilities=CAP_NET_RAW
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/eyoradar
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

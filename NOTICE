@@ -1,0 +1,17 @@
+eyoRadar
+==========
+
+eyoRadar is a fork of Gjallar, an open, KISS monitoring service.
+
+Original project: Gjallar
+  Author:  Benoît HERVIER
+  Source:  https://github.com/brvier/Gjallar
+  License: MIT (see LICENSE)
+
+eyoRadar extends the original with a constellation of distributed nodes:
+runtime-managed configuration (users/roles, probes, alerts, agents, settings and
+public status pages, all editable from an admin UI and stored in SQLite) and
+explicit cross-node service associations for consolidated, distributed
+monitoring — an open, self-hostable alternative to hosted uptime monitors.
+
+The original Gjallar copyright and MIT license are retained; see LICENSE.

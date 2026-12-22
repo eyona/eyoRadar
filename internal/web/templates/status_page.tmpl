@@ -1,0 +1,47 @@
+{{define "content"}}
+{{if gt (len .Pages) 1}}
+<nav class="page-nav">
+  {{range .Pages}}<a href="/status/{{.Slug}}"{{if eq .Slug $.Current}} class="active"{{end}}>{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}</a>{{end}}
+</nav>
+{{end}}
+<div class="dash-head"><h1>{{.PageTitle}}</h1></div>
+{{if .Description}}<p class="page-desc">{{.Description}}</p>{{end}}
+<div class="panels">
+{{range .Services}}
+  <article class="panel {{.Status}}">
+    <header class="panel-head">
+      <span class="panel-title">{{.Title}}</span>
+      <span class="state {{.Status}}">{{.Status}}</span>
+    </header>
+    {{/* Public page: show only the consolidated bar — green when every probe is
+         up, split green/red when some are down, red when all are down. The
+         members (sites, probe names) stay private. */}}
+    <div class="panel-values">
+      <div class="val {{uptimeLevel .Uptime24h}}"><span class="num">{{.Uptime24h}}</span><small>uptime 24h</small></div>
+    </div>
+    <div class="ticks">
+      {{range .Bars}}<span class="tick {{.State}}"{{if .Title}} title="{{.Title}}"{{end}}></span>{{end}}
+    </div>
+  </article>
+{{end}}
+{{range .Monitors}}
+  <article class="panel {{.Status}}">
+    <header class="panel-head">
+      <span class="panel-title">{{.Name}}</span>
+      <span class="panel-type">{{.Type}}</span>
+      <span class="state {{.Status}}">{{.Status}}</span>
+    </header>
+    <div class="panel-values">
+      <div class="val {{uptimeLevel .Uptime24h}}"><span class="num">{{.Uptime24h}}</span><small>uptime 24h</small></div>
+      <div class="val"><span class="num">{{.Latency}}</span><small>latency</small></div>
+    </div>
+    <div class="ticks">
+      {{range .Bars}}<span class="tick {{if eq .State "warn"}}up{{else}}{{.State}}{{end}}"{{if .Title}} title="{{.Title}}"{{end}}></span>{{end}}
+    </div>
+  </article>
+{{end}}
+</div>
+{{if and (not .Services) (not .Monitors)}}
+  <p class="hint">This status page has no services or probes yet.</p>
+{{end}}
+{{end}}

@@ -1,0 +1,79 @@
+{{define "content"}}
+<p><a href="/admin" class="back">&larr; admin</a></p>
+<div class="detail-head">
+  <h2>Alerts</h2>
+  <a href="/admin/alerts/new" class="btn">New alert</a>
+</div>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+<p class="hint">Named notifiers referenced by probes and the default alert list. Type slack posts
+with a client's Slack app (bot token and channel ID); type shoutrrr covers Telegram, email, ntfy,
+Discord, webhooks and more. Tokens are never shown once saved.</p>
+
+<table>
+  <thead><tr><th>Name</th><th>Type</th><th>Target</th><th></th><th></th></tr></thead>
+  <tbody>
+  {{range .Alerts}}
+    <tr>
+      <td><a href="/admin/alerts/edit/{{.Name}}">{{.Name}}</a></td>
+      <td>{{if .Type}}{{.Type}}{{else}}shoutrrr{{end}}</td>
+      <td class="reason">{{alertTarget .}}</td>
+      <td><a href="/admin/alerts/edit/{{.Name}}">edit</a></td>
+      <td>
+        <form method="post" action="/admin/alerts/delete" onsubmit="return confirm('Delete {{.Name}}?')">
+          <input type="hidden" name="name" value="{{.Name}}">
+          <button type="submit" class="linkbtn">delete</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="5" class="hint">No alerts yet.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+
+<h3 id="routes">Routing by group</h3>
+<p class="hint">Send the alerts of a whole category, or of one group in it, to extra channels — a
+client's probes to the client's Slack, without an <code>alerts:</code> list on every probe. Match the
+dashboard tab and group, case-insensitive: <code>clients</code> or <code>clients/acme</code>
+(<code>internal</code> for probes without a category); a group route beats its category's. A probe with
+its own <code>alerts:</code> list keeps it. A service's consolidated alerts go to all its members' channels.</p>
+
+<table>
+  <thead><tr><th>Match</th><th>Channels</th><th>Mode</th><th>Probes</th><th></th><th></th></tr></thead>
+  <tbody>
+  {{range .Routes}}
+    <tr>
+      <td><a href="/admin/alerts?route={{.Selector}}#routes">{{.Selector}}</a></td>
+      <td>{{if .Alerts}}{{join .Alerts ", "}}{{else}}<span class="hint">none — muted</span>{{end}}</td>
+      <td>{{if .Replace}}instead of defaults{{else}}plus defaults{{end}}</td>
+      <td>{{if .Probes}}{{.Probes}}{{else}}<span class="pill warn" title="No probe sits in this category/group — check the spelling">0</span>{{end}}</td>
+      <td><a href="/admin/alerts?route={{.Selector}}#routes">edit</a></td>
+      <td>
+        <form method="post" action="/admin/alerts/routes/delete" onsubmit="return confirm('Delete the route {{.Selector}}?')">
+          <input type="hidden" name="selector" value="{{.Selector}}">
+          <button type="submit" class="linkbtn">delete</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="6" class="hint">No route: every probe without its own list alerts the default channels.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+
+<form method="post" action="/admin/alerts/routes/save" class="route-form">
+  <label>Match
+    <input type="text" name="selector" value="{{.Route.Selector}}" placeholder="clients/acme" required>
+    <small>category or category/group</small></label>
+  <label>Channels
+    <input type="text" name="alerts" value="{{join .Route.Alerts ", "}}" placeholder="slack-acme">
+    <small>comma-separated: {{range $i, $a := .Alerts}}{{if $i}}, {{end}}{{$a.Name}}{{end}}</small></label>
+  <label>Mode
+    <select name="mode">
+      <option value="add"{{if not .Route.Replace}} selected{{end}}>plus the default channels</option>
+      <option value="replace"{{if .Route.Replace}} selected{{end}}>instead of the default channels</option>
+    </select>
+    <small>defaults: Settings → alert channels</small></label>
+  <div class="form-actions"><button type="submit" class="btn">Save route</button></div>
+</form>
+{{end}}

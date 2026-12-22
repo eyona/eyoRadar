@@ -1,0 +1,168 @@
+{{define "content"}}
+<p><a href="/admin/probes" class="back">&larr; probes</a></p>
+<h2>{{if .IsNew}}New probe{{else}}Edit {{.Name}}{{end}}</h2>
+{{if .Error}}<p class="login-error">{{.Error}}</p>{{end}}
+<p class="hint">Pick a type to load a starter template, then adjust the fields. The reference
+for the selected type appears on the right.</p>
+
+<div class="type-menu">
+  {{range .Templates}}<button type="button" class="type-btn" data-type="{{.Type}}" data-yaml="{{.YAML}}">{{.Type}}</button>{{end}}
+</div>
+
+<div class="probe-editor">
+  <form method="post" action="/admin/probes/apply" class="probe-form">
+    {{if .IsNew}}<input type="hidden" name="new" value="1">{{else}}<input type="hidden" name="original" value="{{.Name}}">{{end}}
+    <textarea id="yaml" name="yaml" rows="18" spellcheck="false" autocapitalize="off" autocomplete="off">{{.YAML}}</textarea>
+    {{if .AgentSites}}
+    <fieldset class="deploy-box">
+      <legend>Deploy to external nodes</legend>
+      {{if .Deployable}}
+      <p class="hint">Also run this probe from the selected agents, to check the same
+      target from several vantage points (a consolidated service forms automatically).</p>
+      {{range .AgentSites}}
+      <label class="check"><input type="checkbox" name="deploy_site" value="{{.}}"{{if index $.Deployed .}} checked{{end}}> {{.}}</label>
+      {{end}}
+      {{else}}
+      <p class="hint">Only <code>http</code>, <code>websocket</code>, <code>imap</code>, <code>smtp</code>, <code>pop</code> and
+      <code>ping</code> probes can be deployed to external nodes (no credentials leave the network).</p>
+      {{end}}
+    </fieldset>
+    {{end}}
+    <div class="form-actions">
+      <button type="submit" class="btn">Save</button>
+      {{if not .IsNew}}<a class="btn ghost" href="/admin/probes/duplicate/{{.Name}}"
+        title="Open a copy of this probe under a new name">Duplicate</a>{{end}}
+    </div>
+  </form>
+
+  <aside class="probe-doc">
+    <div class="doc-common">
+      <strong>Common fields</strong>
+      <ul>
+        <li><code>name</code> — unique probe name (required)</li>
+        <li><code>type</code> — the monitor type (required)</li>
+        <li><code>category</code> — optional top-level dashboard tab (e.g. <code>clients</code>)</li>
+        <li><code>group</code> — optional group within the tab</li>
+        <li><code>interval</code>, <code>timeout</code> — e.g. <code>60s</code> (else defaults)</li>
+        <li><code>failure_threshold</code> — consecutive fails before DOWN</li>
+        <li><code>retries</code> — re-run a failing check before recording it (0-{{maxRetries}}), so a transient blip doesn't count as downtime; an explicit 0 opts out of the global default</li>
+        <li><code>realert</code> — "still down" reminder interval (e.g. <code>1h</code>)</li>
+        <li><code>alerts</code> — <code>[name, …]</code>; <code>[]</code> = no alerts; omitted = the defaults, or the
+        route of the probe's category/group (Alerts → Routing by group)</li>
+        <li><code>enabled: false</code> — import this probe disabled</li>
+      </ul>
+      <p class="rule-note">Values are used as written: <code>${VAR}</code> is expanded in the config file only, not
+        in a probe saved here, so a password or key goes in as is.</p>
+      <p class="rule-note">Rule syntax (SQL / prometheus / dns / elasticsearch):
+        <code>&gt; N</code> <code>&gt;= N</code> <code>&lt; N</code> <code>&lt;= N</code>
+        <code>== x</code> <code>!= x</code> <code>~ regex</code> <code>rows &gt; 0</code></p>
+    </div>
+
+    <div class="type-doc" data-type="http"><strong>http</strong> — HTTP/HTTPS request.
+      <ul><li><code>url</code> (required)</li><li><code>method</code> — default GET (HEAD, POST…)</li>
+      <li><code>headers</code> — map of request headers</li>
+      <li><code>expect_status</code> — exact code; omit = any 2xx</li>
+      <li><code>body_regex</code> — response body must match</li>
+      <li><code>cert_expiry_warn</code> — warn if the TLS cert expires within (e.g. <code>336h</code>)</li>
+      <li><code>insecure</code> — <code>true</code>: ignore the certificate (self-signed, expired, other name); status
+      and body are still checked, no expiry warning</li>
+      <li><code>timings</code> — web performance: every <code>15m</code> (min <code>1m</code>), a cold fetch of the whole
+      page broken down into DNS, connect, TLS, server time and transfer; shown on the detail page, never affects status</li>
+      <li><code>cache_bust</code> — <code>true</code>: timings add a unique query parameter so they reach the application
+      behind Varnish/CDN/page cache</li>
+      <li>with <code>timings</code>, a drift alert learns the page's reference over 24h, then warns above +20%
+      (tuned on the probe's page, defaults in Admin → Web performance); use the final URL, not one that redirects</li>
+      <li><code>vitals</code> — Core Web Vitals every <code>1h</code> (min <code>15m</code>): the external lab worker loads the page in
+      a real browser and reports LCP, CLS, page weight and images without width/height; alerts on drift. Needs the
+      <code>pagespeed</code> worker deployed; a page that only renders after a login cannot be measured</li></ul></div>
+
+    <div class="type-doc" data-type="websocket"><strong>websocket</strong> — handshake, ping/pong, clean close.
+      <ul><li><code>url</code> (required) — <code>wss://…</code>, or its <code>https://…</code> spelling</li>
+      <li><code>headers</code> — e.g. <code>Origin</code>, <code>Authorization</code>; the handshake ones are set by the probe</li>
+      <li><code>cert_expiry_warn</code> — warn if the TLS cert expires within</li></ul></div>
+
+    <div class="type-doc" data-type="ping"><strong>ping</strong> — ICMP echo.
+      <ul><li><code>host</code> (required)</li><li><code>count</code> — packets per check (default 3)</li>
+      <li><code>privileged</code> — raw sockets (needs CAP_NET_RAW), else unprivileged ICMP</li></ul></div>
+
+    <div class="type-doc" data-type="postgres"><strong>postgres</strong> — SQL result vs a rule (pure-Go pgx).
+      <ul><li><code>dsn</code> — <code>postgres://…</code> URL or <code>host=… port=… user=… password=… dbname=… sslmode=disable</code></li>
+      <li><code>query</code> — returns one value (or use <code>rows &gt; 0</code>)</li>
+      <li><code>rule</code> — e.g. <code>== 1</code>, <code>&gt;= 50</code></li></ul></div>
+
+    <div class="type-doc" data-type="oracle"><strong>oracle</strong> — SQL result vs a rule (pure-Go go-ora).
+      <ul><li><code>dsn</code> — <code>oracle://user:pass@host:1521/SERVICE</code></li>
+      <li><code>query</code>, <code>rule</code></li></ul></div>
+
+    <div class="type-doc" data-type="redis"><strong>redis</strong> — TCP connect + optional AUTH + PING.
+      <ul><li><code>host</code> (required)</li><li><code>port</code> — default 6379</li>
+      <li><code>password</code> — omit if no AUTH</li></ul></div>
+
+    <div class="type-doc" data-type="prometheus"><strong>prometheus</strong> — rule over a metric's series.
+      <ul><li><code>url</code> — a <code>/metrics</code> endpoint</li><li><code>metric</code> — the metric name</li>
+      <li><code>labels</code> — exact-match selectors</li>
+      <li><code>rule</code> — must hold for every matching series</li></ul></div>
+
+    <div class="type-doc" data-type="elasticsearch"><strong>elasticsearch</strong> — index freshness.
+      <ul><li><code>url</code>, <code>index</code></li><li><code>timestamp_field</code> — freshness = hours since <code>max()</code></li>
+      <li><code>rule</code> — e.g. <code>&lt; 3</code></li></ul></div>
+
+    <div class="type-doc" data-type="smtp"><strong>smtp</strong> — banner + EHLO, optional STARTTLS/SMTPS.
+      <ul><li><code>host</code> (required)</li><li><code>port</code> — 25 / 587 (starttls) / 465 (smtps)</li>
+      <li><code>starttls</code> / <code>smtps</code></li><li><code>expect_banner</code> — regex on the 220 banner</li>
+      <li><code>cert_expiry_warn</code></li></ul></div>
+
+    <div class="type-doc" data-type="imap"><strong>imap</strong> — banner + CAPABILITY, optional LOGIN.
+      <ul><li><code>host</code> (required)</li><li><code>port</code> — 143 / 993 (tls)</li><li><code>tls</code></li>
+      <li><code>username</code>/<code>password</code> — optional real login</li><li><code>cert_expiry_warn</code></li></ul></div>
+
+    <div class="type-doc" data-type="pop"><strong>pop</strong> — banner + optional USER/PASS/STAT.
+      <ul><li><code>host</code> (required)</li><li><code>port</code> — 110 / 995 (tls)</li><li><code>tls</code></li>
+      <li><code>username</code>/<code>password</code></li><li><code>cert_expiry_warn</code></li></ul></div>
+
+    <div class="type-doc" data-type="dns"><strong>dns</strong> — query a resolver for a record.
+      <ul><li><code>host</code> — resolver (omit = system)</li><li><code>port</code> — 53</li><li><code>protocol</code> — udp / tcp</li>
+      <li><code>query</code> — the name</li><li><code>record_type</code> — A, AAAA, MX, TXT, NS, CNAME, SOA, PTR</li>
+      <li><code>rule</code> — <code>rows &gt; 0</code>, or <code>~ regex</code> on the first answer</li></ul></div>
+
+    <div class="type-doc" data-type="carp"><strong>carp</strong> — OPNsense CARP VIP state.
+      <ul><li><code>url</code>, <code>api_key</code>, <code>api_secret</code></li><li><code>insecure</code> — skip TLS verify (self-signed)</li>
+      <li><code>expect_state</code> defaults to any-consistent</li>
+      <li><code>vhid</code> — optional, one VHID</li><li><code>expect_state</code> — MASTER / BACKUP / any-consistent</li></ul></div>
+
+    <div class="type-doc" data-type="bgp"><strong>bgp</strong> — session state via exporter, or TCP:179.
+      <ul><li><code>mode</code> — exporter (default) / active</li>
+      <li>exporter: <code>source_url</code> and <code>metric</code> (required), <code>labels</code> to pick the peer's series</li>
+      <li>active: <code>host</code> (required) — only checks that TCP 179 answers</li>
+      <li><code>peer</code>, <code>local_as</code>, <code>peer_as</code> — shown in the result; <code>expect_state</code>
+      defaults to Established</li></ul></div>
+  </aside>
+</div>
+
+<script>
+(function () {
+  var ta = document.getElementById('yaml');
+  function showDoc(type) {
+    document.querySelectorAll('.type-doc').forEach(function (d) {
+      d.style.display = (d.dataset.type === type) ? 'block' : 'none';
+    });
+  }
+  function currentType() {
+    var m = /(^|\n)\s*type:\s*"?([a-z]+)/.exec(ta.value);
+    return m ? m[2] : 'http';
+  }
+  document.querySelectorAll('.type-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (ta.value.trim() && !confirm('Replace the current definition with the ' + b.dataset.type + ' template?')) {
+        showDoc(b.dataset.type);
+        return;
+      }
+      ta.value = b.dataset.yaml;
+      showDoc(b.dataset.type);
+      ta.focus();
+    });
+  });
+  showDoc(currentType());
+})();
+</script>
+{{end}}
