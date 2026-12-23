@@ -6,6 +6,17 @@ Versions from `2026.7.0` on use CalVer `YYYY.M.N` — the year and month of the
 release, then a release number bumped for each version. Earlier `0.x` entries
 used SemVer.
 
+## [2026.12.5] - 2026-12-23
+
+### Added
+
+- **Import from Uptime Kuma** (`-import-kuma kuma.db`, then `-apply`): probes and all the history Kuma kept, up to a year. Reads 1.x and 2.x SQLite databases; shows what it would do before writing anything.
+- **`tcp` probe type**: a port accepts a connection. Deployable to agents, once they run this version.
+
+### Fixed
+
+- Links to a probe or service whose name holds `/`, `?` or `#`.
+
 ## [2026.12.4] - 2026-12-22
 
 ### Changed

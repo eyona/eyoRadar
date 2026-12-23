@@ -129,7 +129,7 @@ type Service struct {
 // boundary. Enforced by the master (assignment) and the agent (it refuses the
 // rest): defence in depth.
 var deployableTypes = map[string]bool{
-	"http": true, "websocket": true, "imap": true, "smtp": true, "pop": true, "ping": true,
+	"http": true, "websocket": true, "imap": true, "smtp": true, "pop": true, "ping": true, "tcp": true,
 }
 
 // IsDeployable reports whether a probe of this type may be deployed to an agent.
@@ -205,7 +205,7 @@ type Monitor struct {
 	Name             string   `yaml:"name"`
 	Category         string   `yaml:"category,omitempty"` // optional top-level dashboard tab (e.g. clients); empty = default tab
 	Group            string   `yaml:"group,omitempty"`    // optional; groups monitors within a category
-	Type             string   `yaml:"type"`               // http|postgres|oracle|ping|redis|elasticsearch|prometheus|smtp|imap|pop|dns|carp|bgp
+	Type             string   `yaml:"type"`               // http|websocket|postgres|oracle|ping|tcp|redis|elasticsearch|prometheus|smtp|imap|pop|dns|carp|bgp
 	Interval         Duration `yaml:"interval,omitempty"`
 	Timeout          Duration `yaml:"timeout,omitempty"`
 	FailureThreshold int      `yaml:"failure_threshold,omitempty"`
@@ -246,11 +246,11 @@ type Monitor struct {
 	Query string `yaml:"query,omitempty"`
 	Rule  string `yaml:"rule,omitempty"` // also used by prometheus
 
-	// ping / redis / smtp / imap / pop / dns / bgp
+	// ping / tcp / redis / smtp / imap / pop / dns / bgp
 	Host       string `yaml:"host,omitempty"`
 	Count      int    `yaml:"count,omitempty"`
 	Privileged bool   `yaml:"privileged,omitempty"`
-	Port       int    `yaml:"port,omitempty"`     // redis default 6379; per-type defaults otherwise
+	Port       int    `yaml:"port,omitempty"`     // required for tcp; redis default 6379; per-type defaults otherwise
 	Password   string `yaml:"password,omitempty"` // redis/imap/pop; empty = no AUTH
 
 	// prometheus / bgp (exporter mode)
@@ -287,7 +287,7 @@ type Monitor struct {
 
 var monitorTypes = map[string]bool{
 	"http": true, "websocket": true, "postgres": true, "oracle": true, "ping": true, "prometheus": true, "redis": true,
-	"elasticsearch": true, "smtp": true, "imap": true, "pop": true, "dns": true, "carp": true, "bgp": true,
+	"elasticsearch": true, "smtp": true, "imap": true, "pop": true, "dns": true, "carp": true, "bgp": true, "tcp": true,
 }
 
 // envRe matches ${VAR} only; a bare $ is left alone so regex rules like
@@ -669,9 +669,16 @@ func ConsolidatedUp(policy string, up, total int) bool {
 // before runtime secrets (e.g. ${SIGNAL_TOKEN}) are present in the environment,
 // since it only needs the SQLite file — not the alert config.
 func DatabasePath(path string) (string, error) {
+	database, _, err := NodeDatabase(path)
+	return database, err
+}
+
+// NodeDatabase is DatabasePath plus the site label this node's own results
+// carry, for commands that write measurements.
+func NodeDatabase(path string) (database, site string, err error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	expanded := envRe.ReplaceAllFunc(raw, func(m []byte) []byte {
 		if v, ok := os.LookupEnv(string(m[2 : len(m)-1])); ok {
@@ -681,14 +688,18 @@ func DatabasePath(path string) (string, error) {
 	})
 	var c struct {
 		Database string `yaml:"database"`
+		Site     string `yaml:"site"`
 	}
 	if err := yaml.Unmarshal(expanded, &c); err != nil {
-		return "", fmt.Errorf("%s: %w", path, err)
+		return "", "", fmt.Errorf("%s: %w", path, err)
 	}
 	if c.Database == "" {
 		c.Database = "eyoradar.db"
 	}
-	return c.Database, nil
+	if c.Site == "" {
+		c.Site = "local"
+	}
+	return c.Database, c.Site, nil
 }
 
 // ParseMonitor decodes a single monitor from a YAML document (strict), with no
@@ -727,7 +738,7 @@ const MinTimings = time.Minute
 
 func (m *Monitor) validate() error {
 	if !monitorTypes[m.Type] {
-		return fmt.Errorf("unknown type %q (supported: http, websocket, postgres, oracle, ping, prometheus, redis, elasticsearch, smtp, imap, pop, dns, carp, bgp)", m.Type)
+		return fmt.Errorf("unknown type %q (supported: http, websocket, postgres, oracle, ping, tcp, prometheus, redis, elasticsearch, smtp, imap, pop, dns, carp, bgp)", m.Type)
 	}
 	if m.Type != "http" && (m.Timings != 0 || m.CacheBust) {
 		return fmt.Errorf("timings and cache_bust apply to http probes only")
@@ -774,6 +785,13 @@ func (m *Monitor) validate() error {
 	case "ping", "redis", "smtp", "imap", "pop":
 		if m.Host == "" {
 			return fmt.Errorf("host is required")
+		}
+	case "tcp":
+		if m.Host == "" {
+			return fmt.Errorf("host is required")
+		}
+		if m.Port < 1 || m.Port > 65535 {
+			return fmt.Errorf("port is required (1-65535)")
 		}
 	case "dns":
 		if m.Query == "" {

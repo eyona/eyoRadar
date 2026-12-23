@@ -71,6 +71,8 @@ func New(m config.Monitor) (Checker, error) {
 		c, err = newSQLCheck("oracle", m)
 	case "ping":
 		c, err = newPingCheck(m)
+	case "tcp":
+		c, err = newTCPCheck(m)
 	case "redis":
 		c, err = newRedisCheck(m)
 	case "elasticsearch":

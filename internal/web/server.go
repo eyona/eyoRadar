@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -115,6 +116,7 @@ func New(conf func() *config.Config, st *store.Store, admin ProbeAdmin) (*Server
 
 	funcs := template.FuncMap{
 		"fmtLatency":  fmtLatency,
+		"seg":         url.PathEscape, // a name inside a path: it may hold / ? or #
 		"join":        strings.Join,
 		"maxRetries":  func() int { return config.MaxRetries },
 		"uptimeLevel": uptimeLevel,
@@ -797,7 +799,7 @@ func (s *Server) overview(sc *scope) overviewData {
 			}
 		case "down":
 			d.Categories[ci].Down++
-			d.Down = append(d.Down, DownRef{Label: sv.Title, Cat: d.Categories[ci].Label, Link: "/service/" + sv.Name, Maint: sv.Maint})
+			d.Down = append(d.Down, DownRef{Label: sv.Title, Cat: d.Categories[ci].Label, Link: "/service/" + url.PathEscape(sv.Name), Maint: sv.Maint})
 		}
 	}
 
@@ -822,7 +824,7 @@ func (s *Server) overview(sc *scope) overviewData {
 			}
 		case "down":
 			d.Categories[ci].Down++
-			d.Down = append(d.Down, DownRef{Label: v.Name, Cat: d.Categories[ci].Label, Link: "/monitor/" + v.Name, Maint: v.Maint})
+			d.Down = append(d.Down, DownRef{Label: v.Name, Cat: d.Categories[ci].Label, Link: "/monitor/" + url.PathEscape(v.Name), Maint: v.Maint})
 		}
 	}
 
@@ -1137,7 +1139,7 @@ func (s *Server) detail(name string, win chartWindow) (detailData, bool) {
 	sd := s.siteDetail(s.siteInfoFor(s.conf().Site), name, win)
 	d.Status = sd.Status
 	d.Sites = []SiteDetail{sd}
-	d.Drift, d.Back = s.driftView(name), "/monitor/"+name
+	d.Drift, d.Back = s.driftView(name), "/monitor/"+url.PathEscape(name)
 	d.Vitals = s.vitalsView(name, win)
 	d.Maint = s.maintView(name, win)
 	s.finishDetail(&d, win)

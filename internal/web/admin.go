@@ -89,6 +89,7 @@ var probeTemplates = []probeTemplate{
 	{"http", "name: my-http\ntype: http\nurl: \"https://example.com\"\nexpect_status: 200\n"},
 	{"websocket", "name: my-ws\ntype: websocket\nurl: \"wss://example.com/ws\"\ncert_expiry_warn: 336h\n"},
 	{"ping", "name: my-ping\ntype: ping\nhost: \"192.168.1.1\"\ncount: 3\n"},
+	{"tcp", "name: my-port\ntype: tcp\nhost: \"192.168.1.1\"\nport: 22\n"},
 	{"postgres", "name: my-db\ntype: postgres\ndsn: \"postgres://user:password@host:5432/db?sslmode=disable\"\nquery: \"SELECT 1\"\nrule: \"== 1\"\n"},
 	{"oracle", "name: my-oracle\ntype: oracle\ndsn: \"oracle://user:password@host:1521/SERVICE\"\nquery: \"SELECT status FROM v$instance\"\nrule: \"~ OPEN\"\n"},
 	{"redis", "name: my-redis\ntype: redis\nhost: \"10.0.0.5\"\nport: 6379\npassword: \"secret\"\n"},

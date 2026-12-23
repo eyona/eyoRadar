@@ -37,7 +37,7 @@ Understanding the trust boundaries helps you deploy eyoRadar safely.
 The hub sits inside your network and may monitor internal-only resources
 (databases, private services). **These never cross to an external agent:**
 
-- Only `http`, `websocket`, `imap`, `smtp`, `pop` and `ping` probes are deployable to agents —
+- Only `http`, `websocket`, `imap`, `smtp`, `pop`, `ping` and `tcp` probes are deployable to agents —
   never `postgres`, `oracle`, `redis`, `carp`, `bgp`, `prometheus` or
   `elasticsearch`, which carry credentials or internal-infrastructure coupling.
 - Any password on a deployed probe is stripped before it leaves the hub.

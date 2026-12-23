@@ -65,7 +65,7 @@
     {{range .Incidents}}
       <tr class="{{if .Open}}open{{end}}">
         <td>{{.Site}}</td>
-        <td><a href="/monitor/{{.Monitor}}">{{.Monitor}}</a></td>
+        <td><a href="/monitor/{{.Monitor | seg}}">{{.Monitor}}</a></td>
         <td>{{.Started}}</td>
         <td>{{.Duration}}</td>
         <td class="reason">{{.Reason}}</td>
@@ -100,7 +100,7 @@
   {{$sname := .Name}}
   <article class="panel {{.Status}}">
     <header class="panel-head">
-      <a class="panel-title" href="/service/{{.Name}}">{{.Title}}</a>
+      <a class="panel-title" href="/service/{{.Name | seg}}">{{.Title}}</a>
       <span class="panel-type">{{if .Auto}}service · auto{{else}}service{{end}}</span>
       {{if .Maint}}<span class="state maint" title="alerts muted, left out of uptime">maintenance</span>{{end}}
       <span class="state {{.Status}}">{{.Status}}</span>
@@ -120,7 +120,7 @@
 {{range .Monitors}}
   <article class="panel {{.Status}}">
     <header class="panel-head">
-      <a class="panel-title" href="/monitor/{{.Name}}">{{.Name}}</a>
+      <a class="panel-title" href="/monitor/{{.Name | seg}}">{{.Name}}</a>
       <span class="panel-type">{{.Type}}</span>
       {{if .Maint}}<span class="state maint" title="alerts muted, left out of uptime">maintenance</span>{{end}}
       <span class="state {{.Status}}">{{.Status}}</span>

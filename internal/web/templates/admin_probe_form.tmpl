@@ -23,14 +23,14 @@ for the selected type appears on the right.</p>
       <label class="check"><input type="checkbox" name="deploy_site" value="{{.}}"{{if index $.Deployed .}} checked{{end}}> {{.}}</label>
       {{end}}
       {{else}}
-      <p class="hint">Only <code>http</code>, <code>websocket</code>, <code>imap</code>, <code>smtp</code>, <code>pop</code> and
-      <code>ping</code> probes can be deployed to external nodes (no credentials leave the network).</p>
+      <p class="hint">Only <code>http</code>, <code>websocket</code>, <code>imap</code>, <code>smtp</code>, <code>pop</code>,
+      <code>ping</code> and <code>tcp</code> probes can be deployed to external nodes (no credentials leave the network).</p>
       {{end}}
     </fieldset>
     {{end}}
     <div class="form-actions">
       <button type="submit" class="btn">Save</button>
-      {{if not .IsNew}}<a class="btn ghost" href="/admin/probes/duplicate/{{.Name}}"
+      {{if not .IsNew}}<a class="btn ghost" href="/admin/probes/duplicate/{{.Name | seg}}"
         title="Open a copy of this probe under a new name">Duplicate</a>{{end}}
     </div>
   </form>
@@ -84,6 +84,10 @@ for the selected type appears on the right.</p>
     <div class="type-doc" data-type="ping"><strong>ping</strong> — ICMP echo.
       <ul><li><code>host</code> (required)</li><li><code>count</code> — packets per check (default 3)</li>
       <li><code>privileged</code> — raw sockets (needs CAP_NET_RAW), else unprivileged ICMP</li></ul></div>
+
+    <div class="type-doc" data-type="tcp"><strong>tcp</strong> — the port accepts a connection.
+      <ul><li><code>host</code>, <code>port</code> (required)</li>
+      <li>nothing is sent: prefer <code>http</code>, <code>smtp</code>, <code>redis</code>… when the service has its own type</li></ul></div>
 
     <div class="type-doc" data-type="postgres"><strong>postgres</strong> — SQL result vs a rule (pure-Go pgx).
       <ul><li><code>dsn</code> — <code>postgres://…</code> URL or <code>host=… port=… user=… password=… dbname=… sslmode=disable</code></li>

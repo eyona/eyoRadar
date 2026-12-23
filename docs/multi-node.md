@@ -157,7 +157,7 @@ tick `edge1` and `edge2`. On their next check-in the agents create and run it, t
 hub consolidates the three views into a **service**, and you have inside +
 outside coverage of one public target in a few clicks.
 
-Only `http`, `websocket`, `imap`, `smtp`, `pop` and `ping` are deployable, and any password is
+Only `http`, `websocket`, `imap`, `smtp`, `pop`, `ping` and `tcp` are deployable, and any password is
 stripped before the probe leaves the hub — internal-only probes (databases,
 private services) **never** leave the network. See the trust boundary in
 [HA.md](HA.md#a-hard-constraint-internal-vs-external-reachability).

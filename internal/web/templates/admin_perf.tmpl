@@ -37,7 +37,7 @@ sites. A probe's own value beats its group's, which beats the default.</p>
   <tbody>
   {{range .Thresholds}}
     <tr>
-      <td>{{if eq .Scope "group"}}group <code>{{.Key}}</code>{{else}}probe <a href="/monitor/{{.Key}}">{{.Key}}</a>{{end}}</td>
+      <td>{{if eq .Scope "group"}}group <code>{{.Key}}</code>{{else}}probe <a href="/monitor/{{.Key | seg}}">{{.Key}}</a>{{end}}</td>
       <td>+{{.Pct}}%</td>
       <td>{{.UpdatedBy}}</td>
       <td>{{.UpdatedAt.Format "2006-01-02 15:04"}}</td>
@@ -65,7 +65,7 @@ sites. A probe's own value beats its group's, which beats the default.</p>
   <tbody>
   {{range .Refs}}
     <tr data-name="{{.Monitor}}" data-monitor="{{.Monitor}}" data-site="{{.Site}}" data-state="{{.State}}">
-      <td><a href="/monitor/{{.Monitor}}">{{.Monitor}}</a></td>
+      <td><a href="/monitor/{{.Monitor | seg}}">{{.Monitor}}</a></td>
       <td>{{.Site}}{{if .Judge}} <span class="mon-type" title="closest node: the one judged">judged</span>{{end}}</td>
       <td>{{if eq .State "drifting"}}<span class="pill warn">drifting</span>{{else if eq .State "learned"}}<span class="pill up">learned</span>{{else}}<span class="pill pending">observing</span>{{end}}</td>
       <td>{{.Since.Format "2006-01-02 15:04"}}</td>
@@ -120,7 +120,7 @@ report it).</p>
   <tbody>
   {{range .Pages}}
     <tr data-name="{{.Monitor}}" data-monitor="{{.Monitor}}" data-worker="{{.Worker}}">
-      <td><a href="/monitor/{{.Monitor}}">{{.Monitor}}</a></td>
+      <td><a href="/monitor/{{.Monitor | seg}}">{{.Monitor}}</a></td>
       <td>{{if .Worker}}<code>{{.Worker}}</code>{{if .Reason}} <span class="hint">{{.Reason}}</span>{{end}}{{else}}<span class="hint">none</span>{{end}}</td>
       <td>{{.Every}}</td>
       <td>{{if not .Last.IsZero}}{{.Last.Format "2006-01-02 15:04"}}{{end}}</td>

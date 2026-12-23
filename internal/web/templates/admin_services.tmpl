@@ -19,9 +19,9 @@ is consolidated across members and a divergence alert fires when they disagree.<
   <tbody>
   {{range .Services}}
     <tr>
-      <td><a href="/admin/services/edit/{{.Name}}">{{.Name}}</a></td>
+      <td><a href="/admin/services/edit/{{.Name | seg}}">{{.Name}}</a></td>
       <td>{{.Title}}</td>
-      <td><a href="/admin/services/edit/{{.Name}}">members</a></td>
+      <td><a href="/admin/services/edit/{{.Name | seg}}">members</a></td>
       <td>
         <form method="post" action="/admin/services/delete" onsubmit="return confirm('Delete service {{.Name}}?')">
           <input type="hidden" name="name" value="{{.Name}}">

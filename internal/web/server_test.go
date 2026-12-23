@@ -868,3 +868,19 @@ func TestBarsKeepTheWorst(t *testing.T) {
 		t.Errorf("service bars = %+v", b)
 	}
 }
+
+// Probe names are free text ("API /health?"): links must survive them.
+func TestLinksEscapeNames(t *testing.T) {
+	const name = "API /health? #1"
+	cfg := baseCfg()
+	cfg.Monitors[0].Name = name
+	srv, st := newTestServer(t, cfg)
+	st.InsertResult("local", name, time.Now(), true, time.Millisecond, "")
+	const link = "/monitor/API%20%2Fhealth%3F%20%231"
+	if body := mustAuthGetBody(t, srv, st, "/"); !strings.Contains(body, `href="`+link+`"`) {
+		t.Error("dashboard link not escaped")
+	}
+	if body := mustAuthGetBody(t, srv, st, link); !strings.Contains(body, `hx-get="/fragments`+link+`"`) {
+		t.Error("detail page not reached, or its refresh link not escaped")
+	}
+}

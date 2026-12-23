@@ -78,6 +78,8 @@ func main() {
 	addUserName := flag.String("adduser", "", "create/update an admin user with this username (prompts for a password) and exit")
 	exportScope := flag.String("export", "", "write a configuration snapshot to stdout and exit: full | probes")
 	backupPath := flag.String("backup", "", "write a consistent, compacted copy of the database (data included) to this path and exit; safe while the node runs")
+	kumaPath := flag.String("import-kuma", "", "import the monitors and history of this Uptime Kuma database (kuma.db, 1.x or 2.x, opened read-only) and exit; shows what it would do unless -apply is given")
+	apply := flag.Bool("apply", false, "with -import-kuma: write the import instead of only showing it")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("eyoradar", displayVersion())
@@ -103,6 +105,13 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Println("backup written to", *backupPath)
+		return
+	}
+	if *kumaPath != "" {
+		if err := importKuma(*configPath, *kumaPath, *apply, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "eyoradar:", err)
+			os.Exit(1)
+		}
 		return
 	}
 	if *checkOnly {

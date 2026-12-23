@@ -1,6 +1,6 @@
 {{define "content"}}
 <nav class="crumbs"><a href="/">Dashboard</a><span class="sep">/</span><span>{{.Name}}</span></nav>
-<div id="detail" hx-get="/fragments/monitor/{{.Name}}" hx-trigger="every 60s, change[target.id=='win']"
+<div id="detail" hx-get="/fragments/monitor/{{.Name | seg}}" hx-trigger="every 60s, change[target.id=='win']"
      hx-include="#win" hx-swap="innerHTML">
 {{template "detail_fragment" .}}
 </div>

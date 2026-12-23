@@ -14,6 +14,7 @@ Tout ce que fait eyoRadar, fonction par fonction. Vous découvrez ? Commencez pa
 | `postgres` | Résultat d'une requête SQL comparé à une règle (pilote pgx, pur Go) |
 | `oracle` | Résultat d'une requête SQL comparé à une règle (pilote go-ora, pur Go, sans client Oracle) |
 | `ping` | Écho ICMP (privilégié ou non) |
+| `tcp` | Un port TCP accepte une connexion (`host`, `port`) ; rien n'est envoyé. `ping` demande si la machine répond, `tcp` si ce port répond |
 | `redis` | Connexion TCP, `AUTH` en option, puis `PING`/`+PONG` |
 | `elasticsearch` | Fraîcheur : heures écoulées depuis `max(timestamp_field)` dans un index, comparées à une règle |
 | `prometheus` | Lit une route `/metrics` et évalue une règle sur les valeurs, avec sélection par labels en option |
@@ -301,7 +302,7 @@ Pour surveiller une même cible **publique** depuis plusieurs points de vue, cr�
 sur le hub et, dans la case **Deploy to external nodes** de l'éditeur, cochez les agents qui
 doivent aussi l'exécuter ; un service consolidé se forme alors tout seul. Chaque agent se
 présente au hub (`hub_url`) et récupère les sondes qui lui sont confiées ; rien n'est poussé
-vers lui. Seuls `http`, `websocket`, `imap`, `smtp`, `pop` et `ping` peuvent l'être, et tout
+vers lui. Seuls `http`, `websocket`, `imap`, `smtp`, `pop`, `ping` et `tcp` peuvent l'être, et tout
 mot de passe est d'abord retiré. Les sondes purement internes (bases de données, services
 privés) ne quittent jamais le hub. Voir la frontière de confiance dans
 [HA.md](HA.md).
@@ -653,6 +654,42 @@ base (une URL d'alerte enregistrée avec `${VAR}` reste une référence) : trait
 conséquence. L'état de la dérive de performance (paramètres, seuils fixés par les clients,
 références apprises) n'en fait pas partie, et les références se réapprennent en un jour ;
 `-backup` copie toute la base, cet état compris.
+
+## Venir d'Uptime Kuma
+
+```sh
+eyoradar -config eyoradar.yaml -import-kuma kuma.db          # montre ce qui serait importé, n'écrit rien
+eyoradar -config eyoradar.yaml -import-kuma kuma.db -apply   # importe
+```
+
+Démarrez d'abord eyoRadar une fois, pour que sa base existe, puis redémarrez-le (ou
+envoyez-lui `SIGHUP`) après l'import. Le fichier de Kuma est ouvert en lecture seule. Pour
+travailler sur une copie, arrêtez Kuma ou utilisez `sqlite3 kuma.db ".backup copie.db"` :
+copier le fichier d'un Kuma en marche peut manquer ses dernières données. Seul SQLite est lu,
+pas MariaDB. Ce fichier contient des mots de passe, et la base d'eyoRadar en contiendra aussi
+après l'import.
+
+**Sondes.** Les types `http`, `keyword`, `ping`, `port` (notre `tcp`), `dns`,
+`websocket-upgrade`, `postgres`, `redis` et `smtp` sont traduits, avec leur groupe, leur
+intervalle, leur délai maximal, leurs en-têtes et leur authentification basique ou par jeton ;
+les essais de Kuma deviennent `failure_threshold`. Une sonde en pause dans Kuma, ou dans un
+groupe en pause, arrive en pause. De même si un réglage sans équivalent changerait son verdict
+(mode inversé, mot-clé inversé, corps de requête, plusieurs codes HTTP acceptés, proxy,
+conditions…) : le rapport la nomme, à vous de vérifier. Les autres types sont listés mais pas
+importés. Les notifications, pages d'état, étiquettes et fenêtres de maintenance ne sont pas
+reprises : les sondes alertent sur vos canaux par défaut.
+
+**Historique.** Tout ce que Kuma a gardé (un an par défaut en 2.x, 180 jours en 1.x) :
+disponibilité, latence et pannes. Kuma 2.x garde des chiffres par heure pendant 30 jours, et un
+seul total par jour au-delà ; les échecs d'une telle journée sont placés aux heures de ses pannes
+connues, et sa latence est la moyenne du jour. Une panne ne dure que tant que
+Kuma mesurait : si Kuma ou la sonde a été arrêté entre-temps, elle s'arrête là. Comme dans
+Kuma, un essai raté avant une nouvelle tentative réussie compte comme un échec. Les dernières 24 heures et les barres se remplissent
+avec les contrôles d'eyoRadar.
+
+Un import ne modifie jamais l'existant : une sonde du même nom garde sa définition et ne reçoit
+que l'historique antérieur au sien, ou rien si elle surveille une autre cible. Relancer le même
+import n'ajoute rien.
 
 ## Tests
 

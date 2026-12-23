@@ -52,12 +52,14 @@ mais sur des machines que vous choisissez et avec des données que vous gardez.
 
 ## Ce que vous avez
 
-- **14 types de sondes** : http, websocket, ping, dns, smtp, imap, pop, postgres, oracle, redis,
+- **15 types de sondes** : http, websocket, ping, tcp, dns, smtp, imap, pop, postgres, oracle, redis,
   elasticsearch, prometheus, carp, bgp. Expiration TLS comprise.
 - **Des alertes** vers Slack, Signal, SMS (Free Mobile) et tout ce que
   [shoutrrr](https://shoutrrr.nickfedor.com/) connaît : Telegram, e-mail, ntfy, Discord, webhooks…
 - **Une performance web qui connaît votre normale** : chaque page apprend sa propre référence, puis
   avertit quand le serveur ralentit. DNS, TLS, serveur et transfert séparés, par nœud.
+- **Import depuis Uptime Kuma** : les sondes, et jusqu'à un an de leur
+  [historique](docs/fr/guide.md#venir-duptime-kuma).
 - **Des modules d'état** que d'autres sites peuvent afficher, seulement ceux que vous nommez.
 - **Des changements appliqués à chaud** : sondes, alertes, agents et utilisateurs se modifient dans
   l'administration, sans redémarrage. Une API à jetons nommés fait de même pour vos scripts.
@@ -74,6 +76,21 @@ Le module d'état dans trois looks, et pendant une panne :
 ![Modules d'état : terminal, le même pendant une panne, panneau clair, badge d'une ligne](docs/images/modules.png)
 
 </details>
+
+## Venir d'Uptime Kuma
+
+Emportez vos sondes et leur passé :
+
+```sh
+eyoradar -config eyoradar.yaml -import-kuma kuma.db          # montre ce qui serait importé, n'écrit rien
+eyoradar -config eyoradar.yaml -import-kuma kuma.db -apply   # importe
+```
+
+Disponibilité, latence et pannes suivent, aussi loin que Kuma les a gardées : jusqu'à un
+an. Le fichier de Kuma est seulement lu, et rien de ce qui est déjà dans eyoRadar n'est
+modifié. Une sonde dont un réglage n'a pas d'équivalent arrive en pause, avec la raison.
+Les notifications, les pages de statut et les sondes Docker ne sont pas reprises. Bases
+SQLite de Kuma 1.x et 2.x ; [tous les détails](docs/fr/guide.md#venir-duptime-kuma).
 
 ## L'essayer en une minute
 

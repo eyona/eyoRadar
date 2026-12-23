@@ -52,13 +52,15 @@ UptimeRobot or a similar service, on machines you choose and with data you keep.
 
 ## What you get
 
-- **14 probe types**: http, websocket, ping, dns, smtp, imap, pop, postgres, oracle,
+- **15 probe types**: http, websocket, ping, tcp, dns, smtp, imap, pop, postgres, oracle,
   redis, elasticsearch, prometheus, carp, bgp. TLS expiry included.
 - **Alerts** to Slack, Signal, SMS (Free Mobile) and everything
   [shoutrrr](https://shoutrrr.nickfedor.com/) speaks: Telegram, email, ntfy, Discord,
   webhooks…
 - **Web performance that knows your normal**: each page learns its own reference, then
   warns when the server gets slower. DNS, TLS, server and transfer time apart, per node.
+- **Import from Uptime Kuma**: probes, and up to a year of their
+  [history](docs/guide.md#coming-from-uptime-kuma).
 - **Status modules** other sites can show, only the ones you name.
 - **Changes apply live**: probes, alerts, agents and users are edited in the admin
   UI, without a restart. An API with named tokens does the same for your scripts.
@@ -75,6 +77,21 @@ The status module in three looks, and during an outage (here in French):
 ![Status modules: terminal, the same during an outage, light panel, one-line badge](docs/images/modules.png)
 
 </details>
+
+## Coming from Uptime Kuma
+
+Bring your probes and their past with you:
+
+```sh
+eyoradar -config eyoradar.yaml -import-kuma kuma.db          # shows what would be imported, writes nothing
+eyoradar -config eyoradar.yaml -import-kuma kuma.db -apply   # imports
+```
+
+Uptime, latency and outages come along, as far back as Kuma kept them: up to a year.
+Kuma's file is only read, and nothing already in eyoRadar is changed. A probe whose
+settings have no equivalent arrives paused, with the reason. Notifications, status
+pages and Docker monitors stay behind. SQLite databases of Kuma 1.x and 2.x;
+[all the details](docs/guide.md#coming-from-uptime-kuma).
 
 ## Try it in a minute
 

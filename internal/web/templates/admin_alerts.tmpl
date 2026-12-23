@@ -14,10 +14,10 @@ Discord, webhooks and more. Tokens are never shown once saved.</p>
   <tbody>
   {{range .Alerts}}
     <tr>
-      <td><a href="/admin/alerts/edit/{{.Name}}">{{.Name}}</a></td>
+      <td><a href="/admin/alerts/edit/{{.Name | seg}}">{{.Name}}</a></td>
       <td>{{if .Type}}{{.Type}}{{else}}shoutrrr{{end}}</td>
       <td class="reason">{{alertTarget .}}</td>
-      <td><a href="/admin/alerts/edit/{{.Name}}">edit</a></td>
+      <td><a href="/admin/alerts/edit/{{.Name | seg}}">edit</a></td>
       <td>
         <form method="post" action="/admin/alerts/delete" onsubmit="return confirm('Delete {{.Name}}?')">
           <input type="hidden" name="name" value="{{.Name}}">

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -72,7 +73,7 @@ func (s *Server) serviceDetail(name string, win chartWindow) (detailData, bool) 
 		d.Vitals = s.vitalsView(names[0], win)
 		d.Maint = s.maintView(names[0], win)
 	}
-	d.Back = "/service/" + svc.Name
+	d.Back = "/service/" + url.PathEscape(svc.Name)
 	s.finishDetail(&d, win)
 	return d, true
 }

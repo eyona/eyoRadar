@@ -157,7 +157,7 @@ l'éditeur, cochez `edge1` et `edge2`. À leur prochain passage, les agents la c
 et l'exécutent, et le hub réunit les trois points de vue en un **service** : une
 cible publique est couverte de l'intérieur et de l'extérieur en quelques clics.
 
-Seuls `http`, `websocket`, `imap`, `smtp`, `pop` et `ping` peuvent être confiés aux
+Seuls `http`, `websocket`, `imap`, `smtp`, `pop`, `ping` et `tcp` peuvent être confiés aux
 agents, et tout mot de passe est retiré avant que la sonde ne quitte le hub. Les
 sondes purement internes (bases de données, services privés) ne sortent **jamais**
 du réseau. Voir la frontière de confiance dans

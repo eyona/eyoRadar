@@ -18,7 +18,7 @@
   <tbody>
   {{range .Probes}}
     <tr data-name="{{.Name}}" data-type="{{.Type}}" data-category="{{.Category}}" data-group="{{.Group}}" data-state="{{if .Enabled}}enabled{{else}}disabled{{end}}">
-      <td><a href="/admin/probes/edit/{{.Name}}">{{.Name}}</a></td>
+      <td><a href="/admin/probes/edit/{{.Name | seg}}">{{.Name}}</a></td>
       <td>{{.Type}}</td>
       <td>{{.Category}}</td>
       <td>{{.Group}}</td>

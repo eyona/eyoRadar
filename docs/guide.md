@@ -14,6 +14,7 @@ Everything eyoRadar does, feature by feature. New here? Start with the
 | `postgres` | SQL query result against a rule (pure-Go pgx driver) |
 | `oracle` | SQL query result against a rule (pure-Go go-ora driver, no Oracle client needed) |
 | `ping` | ICMP echo (privileged or unprivileged) |
+| `tcp` | A TCP port accepts a connection (`host`, `port`); nothing is sent. `ping` asks whether the machine answers, `tcp` whether that port does |
 | `redis` | TCP connect + optional `AUTH` + `PING`/`+PONG` |
 | `elasticsearch` | freshness: hours since `max(timestamp_field)` in an index, checked against a rule |
 | `prometheus` | Fetches a `/metrics` route and evaluates a rule against metric values, with optional label selectors |
@@ -296,7 +297,7 @@ To watch the same **public** target from several vantage points, create the prob
 on the hub and, in the editor's **Deploy to external nodes** box, tick the agents
 that should also run it — a consolidated service then forms on its own. Each agent
 checks in with the hub (`hub_url`) and pulls the probes assigned to it; nothing is
-pushed inbound. Only `http`, `websocket`, `imap`, `smtp`, `pop` and `ping` are deployable, and
+pushed inbound. Only `http`, `websocket`, `imap`, `smtp`, `pop`, `ping` and `tcp` are deployable, and
 any password is stripped first — internal-only probes (databases, private
 services) never leave the hub. See [HA.md](HA.md) for the trust boundary.
 
@@ -663,6 +664,41 @@ stored as `${VAR}` stays a reference); treat it accordingly. The
 web-performance drift state — its parameters, the thresholds clients set and
 the learned references — is not part of the snapshot (references are relearned
 in a day anyway); `-backup` copies the whole database, that state included.
+
+## Coming from Uptime Kuma
+
+```sh
+eyoradar -config eyoradar.yaml -import-kuma kuma.db          # shows what would be imported, writes nothing
+eyoradar -config eyoradar.yaml -import-kuma kuma.db -apply   # imports
+```
+
+Start eyoRadar once first, so that its database exists, then restart it (or send it
+`SIGHUP`) after the import. Kuma's file is opened read-only. To work on a copy, stop
+Kuma first or use `sqlite3 kuma.db ".backup copy.db"`: copying the file of a running
+Kuma can miss its latest data. Only SQLite is read, not MariaDB. The file holds
+passwords, and so will eyoRadar's database after the import.
+
+**Probes.** `http`, `keyword`, `ping`, `port` (our `tcp`), `dns`, `websocket-upgrade`,
+`postgres`, `redis` and `smtp` monitors are translated, with their group, interval,
+timeout, headers, basic or bearer authentication; Kuma's retries become
+`failure_threshold`. A probe paused in Kuma, or in a paused group, arrives paused. So
+does one with a setting that has no equivalent and would change its verdict
+(upside-down mode, inverted keyword, request body, several accepted status codes,
+proxy, conditions…): the report names it, for you to check. Other types are listed and
+not imported. Notifications, status pages, tags and maintenance windows are not
+imported: the probes alert on your default channels.
+
+**History.** All that Kuma kept (a year by default on 2.x, 180 days on 1.x): uptime,
+latency and outages. Kuma 2.x keeps hourly figures for 30 days and one total per day
+before that; the failures of such a day are placed on the hours of its known outages,
+and its latency is the day's average. An outage lasts only as long as Kuma was
+measuring: if Kuma or the probe was stopped meanwhile, it ends there. As in Kuma, an
+attempt that failed before a successful retry counts as a failed check. The last 24 hours and the bars fill up with
+eyoRadar's own checks.
+
+An import never changes what is already there: a probe of the same name keeps its
+definition and only receives the history older than its own, or nothing if it watches
+another target. Running the same import twice adds nothing.
 
 ## Tests
 

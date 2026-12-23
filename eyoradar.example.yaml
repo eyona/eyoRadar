@@ -152,6 +152,12 @@ monitors:
       Origin: "https://chat.example.com"
     cert_expiry_warn: 336h
 
+  # --- TCP: the port accepts a connection (nothing is sent) ---
+  - name: bastion-ssh
+    type: tcp
+    host: "bastion.example.com"
+    port: 22
+
   # --- PostgreSQL: rule applied to first column of first row ---
   - name: main-db
     type: postgres
